@@ -1,0 +1,16 @@
+{
+  "baseline": {
+    "version": "stock",
+    "silent_notifications": 32,
+    "retained_sound_objects": 32,
+    "child_frame_loads": 40,
+    "main_frame_script_injections_from_children": 40
+  },
+  "fixed": {
+    "version": "fixed",
+    "silent_notifications": 32,
+    "retained_sound_objects": 0,
+    "child_frame_loads": 40,
+    "main_frame_script_injections_from_children": 0
+  }
+}

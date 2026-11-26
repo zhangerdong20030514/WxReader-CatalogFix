@@ -141,3 +141,8 @@ dmypy.json
 
 # zip
 *.zip
+
+# Local catalogue benchmark inputs and fresh runs; curated data are in benchmarks/results/.
+/benchmarks/catalog-section.html
+/benchmarks/*-finalcheck.jsonl
+/benchmarks/*-final80.jsonl

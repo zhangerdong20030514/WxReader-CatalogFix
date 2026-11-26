@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>
+body {font:15px sans-serif;margin:0}.readerCatalog{display:none;position:absolute;right:0;top:0;width:430px;height:100vh;background:#fff}.readerCatalog_list_scroll_area{height:calc(100% - 42px);overflow:auto}.readerCatalog_list{margin:0;padding:0}.readerCatalog_list_item{list-style:none;height:42px;box-sizing:border-box;border-bottom:1px solid #ddd;display:flex;align-items:center}.readerCatalog_list_item_inner{width:100%;padding:0 12px}.readerCatalog_list_item_disabled{color:#888}.readerCatalog_list_item_selected{background:#d3ead6}.readerCatalog_list_item_meta{float:right}
+</style><body><button class="readerControls_item catalog" title="目录">目录</button><div class="renderTargetContainer"></div><div class="readerCatalog"><span class="readerCatalog_scroller" style="display:inline-block;width:24px;height:24px">↕</span><button id="normalSort">倒序</button><button id="normalClose">关闭</button>CATALOG_SECTION</div><script>
+window.updateState = window.sendAction = window.savedNotes = function(){};
+window.qaOriginalOpens = 0; window.qaChoices = []; window.qaRegistered = 0;
+const add = document.addEventListener.bind(document);
+document.addEventListener = function(type,cb,opts){if(type==='selectionchange') qaRegistered++; return add(type,cb,opts);};
+const list=document.querySelector('.readerCatalog_list'), area=document.querySelector('.readerCatalog_list_scroll_area'), catalog=document.querySelector('.readerCatalog');
+list.querySelector('.readerCatalog_list_item_selected').classList.remove('readerCatalog_list_item_selected');
+list.lastElementChild.classList.add('readerCatalog_list_item_selected');
+document.querySelector('.catalog').onclick=function(){qaOriginalOpens++; catalog.style.display='block';area.scrollTop=area.scrollHeight;};
+document.querySelector('#normalSort').onclick=function(){const frag=document.createDocumentFragment();Array.prototype.slice.call(list.children).reverse().forEach(e=>frag.appendChild(e));list.appendChild(frag);area.scrollTop=0;};
+document.querySelector('#normalClose').onclick=function(){catalog.style.display='none';};
+list.addEventListener("click",e=>{const row=e.target.closest("li");if(row){qaChoices.push(row.querySelector('.readerCatalog_list_item_title_text').textContent);catalog.style.display='none';}});
+</script>

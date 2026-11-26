@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "引用本目录修复版时，请注明版本并同时致谢上游 WxReader。"
+title: "WxReader CatalogFix"
+type: software
+authors:
+  - name: "WxReader CatalogFix contributors"
+version: "2.0.2-catalogfix.1"
+date-released: 2026-11-26
+repository-code: "https://github.com/zhangerdong20030514/WxReader-CatalogFix"
+references:
+  - type: software
+    title: "WxReader"
+    authors:
+      - name: "DoooReyn"
+    version: "2.0.2"
+    url: "https://github.com/DoooReyn/WxReader/tree/v2.0.2"

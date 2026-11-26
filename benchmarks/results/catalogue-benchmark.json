@@ -1,0 +1,33 @@
+{
+  "entries": 3338,
+  "viewport_px": [
+    1050,
+    720
+  ],
+  "sort_trials": 16,
+  "engine": "66.0.3359.181",
+  "baseline_case": "offline full DOM reorder",
+  "fixed_case": "native rows with virtualized layout",
+  "baseline": {
+    "maxRows": 3338,
+    "sort_p50_ms": 234,
+    "sort_p95_ms": 275,
+    "scroll_dispatch_p95_ms": 0
+  },
+  "fixed": {
+    "maxRows": 25,
+    "sort_p50_ms": 4,
+    "sort_p95_ms": 5,
+    "scroll_dispatch_p95_ms": 1,
+    "jump_to_start": 0,
+    "jump_to_end": true,
+    "locked": true,
+    "picked": "卷一·五帝本纪第一",
+    "cleanup": true,
+    "fallback": true
+  },
+  "selection_listeners_after_300_toolbar_rebuilds": {
+    "baseline": 300,
+    "fixed": 1
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "packaged_guest_run": {
+    "ok": true,
+    "catalogue_entries": 3338,
+    "application_ready": true,
+    "wheel_px": 999,
+    "painted_rows": 17,
+    "clicked_chapter": "卷一·五帝本纪第一",
+    "selected_chapters": [
+      "卷一·五帝本纪第一"
+    ],
+    "page_surface": {
+      "render_surface": false,
+      "visible_canvases": 1,
+      "visible_login_prompt": false
+    }
+  },
+  "rapid_close": [
+    {
+      "build": "prior",
+      "latency_ms": 1482,
+      "rows_left": 0
+    },
+    {
+      "build": "patched",
+      "latency_ms": 16,
+      "rows_left": 0
+    }
+  ],
+  "soak_finished": {
+    "event": "complete",
+    "minutes": 80.0,
+    "cycles": 942,
+    "max_rows": 25,
+    "remaining_overlays": 0,
+    "selection_listeners": 1,
+    "private_mib": 85.35,
+    "working_mib": 160.12,
+    "processes": 3,
+    "local_time": "2026-11-25 22:07:17"
+  }
+}

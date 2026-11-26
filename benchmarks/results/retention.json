@@ -1,0 +1,66 @@
+[
+  {
+    "cycles": 5,
+    "before": {
+      "documents": 1,
+      "nodes": 30133,
+      "jsEventListeners": 37
+    },
+    "after": {
+      "documents": 1,
+      "nodes": 30071,
+      "jsEventListeners": 7
+    },
+    "js_heap_mib_before": 5.579,
+    "js_heap_mib_after": 2.772,
+    "elapsed_s": 4.1
+  },
+  {
+    "cycles": 100,
+    "before": {
+      "documents": 1,
+      "nodes": 31249,
+      "jsEventListeners": 577
+    },
+    "after": {
+      "documents": 1,
+      "nodes": 30071,
+      "jsEventListeners": 7
+    },
+    "js_heap_mib_before": 4.119,
+    "js_heap_mib_after": 3.012,
+    "elapsed_s": 35.1
+  },
+  {
+    "cycles": 300,
+    "before": {
+      "documents": 1,
+      "nodes": 32477,
+      "jsEventListeners": 1207
+    },
+    "after": {
+      "documents": 1,
+      "nodes": 30071,
+      "jsEventListeners": 7
+    },
+    "js_heap_mib_before": 4.092,
+    "js_heap_mib_after": 3.012,
+    "elapsed_s": 97.5
+  },
+  {
+    "cycles": 1500,
+    "before": {
+      "documents": 1,
+      "nodes": 34308,
+      "jsEventListeners": 2095
+    },
+    "after": {
+      "documents": 1,
+      "nodes": 30071,
+      "jsEventListeners": 7
+    },
+    "js_heap_mib_before": 4.957,
+    "js_heap_mib_after": 3.073,
+    "elapsed_s": 475.8
+  }
+]

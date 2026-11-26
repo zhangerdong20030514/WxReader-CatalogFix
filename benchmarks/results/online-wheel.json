@@ -1,0 +1,32 @@
+{
+  "stock": {
+    "wheel_events": 45,
+    "input_elapsed_s": 3.81,
+    "frame_timing": {
+      "frames": 113,
+      "p95_frame_ms": 46,
+      "worst_frame_ms": 47,
+      "long_tasks": 0,
+      "max_long_ms": 0
+    },
+    "paints": 45,
+    "initial_rows_with_layout": 3338,
+    "wheel_distance_px": 7515,
+    "legacy_wasm_warning": true
+  },
+  "fixed": {
+    "wheel_events": 45,
+    "input_elapsed_s": 3.76,
+    "frame_timing": {
+      "frames": 113,
+      "p95_frame_ms": 40,
+      "worst_frame_ms": 41,
+      "long_tasks": 0,
+      "max_long_ms": 0
+    },
+    "paints": 45,
+    "initial_rows_with_layout": 12,
+    "wheel_distance_px": 7515,
+    "legacy_wasm_warning": true
+  }
+}
