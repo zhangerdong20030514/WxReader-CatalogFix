@@ -1,0 +1,114 @@
+name: Desktop packages
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Desktop target
+        type: choice
+        default: all
+        options: [all, macos-arm64, macos-x86_64, linux-x86_64, linux-arm64]
+      draft_tag:
+        description: Optional existing draft Release tag for tested assets
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          targets = [
+              {"key":"macos-arm64", "runner":"macos-15", "arch":"arm64", "python_arch":"arm64"},
+              {"key":"macos-x86_64", "runner":"macos-15-intel", "arch":"x86_64", "python_arch":"x64"},
+              {"key":"linux-x86_64", "runner":"ubuntu-24.04", "arch":"x86_64", "python_arch":"x64"},
+              {"key":"linux-arm64", "runner":"ubuntu-24.04-arm", "arch":"arm64", "python_arch":"arm64"},
+          ]
+          selected = [t for t in targets if os.environ["TARGET"] in ("all", t["key"])]
+          assert selected
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("matrix="+json.dumps({"include":selected}),file=out)
+          PY
+
+  native:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    name: ${{ matrix.key }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python_arch }}
+      - name: Linux graphics runtime
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libegl1 libgl1 libopengl0 libgbm1 libnss3 libasound2t64 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0
+      - name: Install pinned build dependencies
+        run: |
+          python -m pip install --disable-pip-version-check --only-binary=:all: -r requirements/desktop-build.txt
+          python -c "from PySide6 import QtWebEngineWidgets, QtWebChannel; print('Native browser components loaded')"
+      - name: Build and test the actual download
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a -s '-screen 0 1280x800x24' python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+          else
+            python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+          fi
+      - name: Save verification report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification-${{ matrix.key }}
+          path: ${{ runner.temp }}/wxreader-release/verification.json
+          retention-days: 3
+          if-no-files-found: error
+      - name: Upload verified downloads to the selected draft
+        if: inputs.draft_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_TAG: ${{ inputs.draft_tag }}
+        run: |
+          set -eu
+          python - <<'PY'
+          import json, os, pathlib, re, subprocess
+          tag = os.environ["DRAFT_TAG"]
+          if not re.fullmatch(r"v[0-9][A-Za-z0-9.-]*",tag):
+              raise SystemExit("Unexpected tag name")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          data = json.loads(subprocess.check_output(["gh","release","view",tag,"--repo",repo,"--json","isDraft,tagName"]))
+          if not data["isDraft"] or data["tagName"] != tag:
+              raise SystemExit("Only an existing draft may receive build files")
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "wxreader-release"
+          files = [str(path/name) for name in json.loads((path/"verification.json").read_text())["assets"]]
+          subprocess.run(["gh","release","upload",tag,"--repo",repo,"--clobber",*files],check=True)
+          PY
+      - name: Save downloads for a build without a release
+        if: inputs.draft_tag == ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WxReader-${{ matrix.key }}
+          path: ${{ runner.temp }}/wxreader-release/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
