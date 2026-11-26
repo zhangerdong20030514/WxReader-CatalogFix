@@ -2,16 +2,16 @@
 
 微信读书桌面阅读器，保留自动阅读和长目录快捷操作。这个版本基于 [DoooReyn/WxReader v2.0.2](https://github.com/DoooReyn/WxReader)，改进了长目录的滚动、排序和章节跳转，也修复了反复选中文字和播放提示音时的对象累积。
 
-**[下载多平台预览版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.2)** · [之前的 Windows x64 稳定版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.1)
+**[下载桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.2)** · [之前的 Windows x64 版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.1)
 
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
 | Windows | 64 位选 `Windows-x64.zip`；32 位选 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
-| macOS 13+ | Intel 和 Apple 芯片使用同一个 `macOS-Intel-and-AppleSilicon.app.zip` | 完整解压得到 `WxReader.app` |
-| Linux | Intel、AMD 64 位选 `Linux-x86_64-offline.tar.gz`，ARM64 选 `Linux-arm64-offline.tar.gz` | 解压后运行根目录的 `./WxReader` |
-| Debian 13 | 想使用系统 Qt 可选较小的 `wxreader-catalogfix-system_2.0.2.2_all.deb` | 用 `sudo apt install ./wxreader-catalogfix-system_2.0.2.2_all.deb` 安装 |
+| macOS | Apple 芯片选 `macOS-arm64`，Intel 选 `macOS-x86_64` | 打开 `.dmg` 后将应用拖到“应用程序”，或完整解压 `.app.zip` |
+| Ubuntu 24.04 / Linux | Intel、AMD 64 位选 `amd64.deb` 或 `Linux-x86_64.tar.gz`，ARM64 选 `arm64.deb` 或 `Linux-arm64.tar.gz` | 用 `sudo apt install ./文件名.deb` 安装，或解压 tar 包并运行 `./WxReader` |
+| Debian 13 | 想使用发行版自带的 Qt，可选较小的 `wxreader-catalogfix-system_2.0.2.2_all.deb` | 用 apt 安装，让系统解析本机架构所需的依赖 |
 
-Windows 两种便携包都从实际 ZIP 解压并运行过。macOS/Linux 离线包检查了内置解释器、Qt 浏览器组件的架构及归档完整性。在对应系统上的运行验证单独记在 Release 中。macOS 离线应用没有 Apple Developer ID 签名或公证。[离线包与系统要求](docs/离线包.md) · [原生构建说明](docs/桌面构建.md)
+Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Silicon 包分别在相应的 Mac 上启动，Linux x86-64 与 ARM64 的自带 Qt 版本分别在对应的 Ubuntu 运行器上启动。macOS 包使用临时签名，未做 Apple Developer ID 签名或公证。下载校验和及各附件的测试范围见 Release。[原生构建说明](docs/桌面构建.md) · [构建验证](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45784831951)
 
 ## 快速开始
 

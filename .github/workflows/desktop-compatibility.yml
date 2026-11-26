@@ -1,0 +1,93 @@
+name: Desktop compatibility checks
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release or draft containing the packages to verify
+        required: true
+        type: string
+permissions:
+  contents: read
+
+jobs:
+  windows-emulation:
+    name: Windows 11 ARM64 · x64 and x86 emulation
+    runs-on: windows-11-arm
+    timeout-minutes: 12
+    steps:
+      - name: Start both Windows packages on ARM hardware
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ARCH -ne 'ARM64' -or $env:RELEASE_TAG -notmatch '^v[0-9][A-Za-z0-9.-]*$') { throw 'Unexpected runner or tag' }
+          $out = Join-Path $env:RUNNER_TEMP 'wx-winarm'
+          [void][IO.Directory]::CreateDirectory($out)
+          $records = @()
+          foreach ($arch in @('x64','x86')) {
+            $name = "WxReader-CatalogFix-2.0.2.2-Windows-$arch.zip"
+            gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $name --dir $out
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download private asset' }
+            $file = Join-Path $out $name
+            $unpacked = Join-Path $out $arch
+            Expand-Archive -LiteralPath $file -DestinationPath $unpacked
+            $env:WXREADER_SMOKE_REPORT = Join-Path $out "$arch-smoke.json"
+            $child = Start-Process -FilePath (Join-Path $unpacked 'WxReader-CatalogFix\WxReader.exe') -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru
+            if (-not $child.WaitForExit(120000) -or $child.ExitCode -ne 0) { throw "Emulated $arch package failed" }
+            $result = Get-Content -LiteralPath $env:WXREADER_SMOKE_REPORT -Raw -Encoding utf8 | ConvertFrom-Json
+            $bits = if ($arch -eq 'x64') {64} else {32}
+            if (-not $result.ok -or $result.pointer_bits -ne $bits) { throw 'Wrong process architecture' }
+            $records += [pscustomobject]@{host=$env:RUNNER_ARCH;mode="Windows emulation";package=$name;sha256=(Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant();smoke=$result}
+          }
+          $records | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $out 'verification.json')
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: compatibility-windows-arm
+          path: ${{ runner.temp }}/wx-winarm/verification.json
+          retention-days: 3
+
+  debian-system:
+    name: Debian 13 system package · ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - name: Install using Debian's native package manager
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -eu
+          [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9.-]*$ ]]
+          mkdir -p "$RUNNER_TEMP/wx-deb" "$RUNNER_TEMP/wx-deb-report"
+          file=wxreader-catalogfix-system_2.0.2.2_all.deb
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP/wx-deb"
+          docker run --rm -e ARCH -e DEBIAN_FRONTEND=noninteractive -v "$RUNNER_TEMP/wx-deb:/pkg:ro" -v "$RUNNER_TEMP/wx-deb-report:/evidence" debian:13-slim /bin/sh -ec '
+            test "$(dpkg --print-architecture)" = "$ARCH"
+            apt-get -o Acquire::Retries=2 update -qq
+            apt-get install -y --no-install-recommends /pkg/*.deb xvfb xauth util-linux passwd
+            dpkg -s wxreader-catalogfix-system | grep -q "^Status: install ok installed$"
+            useradd -m tester
+            chmod 0777 /evidence
+            runuser -u tester -- env PYTHONPATH=/usr/share/wxreader-catalogfix-system/app python3 -c "import json,platform;from PySide6 import QtCore,QtWebEngineWidgets,QtWebChannel;import Application;from helper.Cmm import Cmm;from conf.ResMap import ResMap;assert \"data-wxr-jump\" in Cmm.readFile(ResMap.js_compact_catalog);print(json.dumps(dict(installed=True,qt=QtCore.qVersion(),cpu=platform.machine())))" > /evidence/native-import.json
+            if runuser -u tester -- unshare -Ur true 2>/dev/null; then
+              runuser -u tester -- env WXREADER_SMOKE_REPORT=/evidence/gui.json LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a wxreader-catalogfix-system --smoke-test
+            else
+              echo "Container policy restricts user namespaces; this Debian check covers installation and native Qt imports." > /evidence/gui-not-run.txt
+            fi
+            sha256sum /pkg/*.deb > /evidence/package.sha256
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: compatibility-debian-${{ matrix.arch }}
+          path: ${{ runner.temp }}/wx-deb-report/
+          retention-days: 3
+          if-no-files-found: error
