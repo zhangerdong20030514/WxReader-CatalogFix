@@ -2,15 +2,16 @@
 
 微信读书桌面阅读器，保留自动阅读和长目录快捷操作。这个版本基于 [DoooReyn/WxReader v2.0.2](https://github.com/DoooReyn/WxReader)，改进了长目录的滚动、排序和章节跳转，也修复了反复选中文字和播放提示音时的对象累积。
 
-**[下载桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)**
+**[下载多平台预览版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.2)** · [之前的 Windows x64 稳定版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.1)
 
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
 | Windows | 64 位选 `Windows-x64.zip`；32 位选 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
-| macOS | Apple 芯片选 `macOS-arm64.dmg`；Intel 选 `macOS-x86_64.dmg` | 打开磁盘映像，将 `WxReader.app` 拖入“应用程序” |
-| Ubuntu / Linux | Intel、AMD 64 位选 x86_64（Debian 包名为 amd64），ARM64 选 arm64 | Ubuntu 24.04 可安装本地 `.deb`；兼容发行版可解压 `.tar.gz` 后运行 `WxReader` |
+| macOS 13+ | Intel 和 Apple 芯片使用同一个 `macOS-Intel-and-AppleSilicon.app.zip` | 完整解压得到 `WxReader.app` |
+| Linux | Intel、AMD 64 位选 `Linux-x86_64-offline.tar.gz`，ARM64 选 `Linux-arm64-offline.tar.gz` | 解压后运行根目录的 `./WxReader` |
+| Debian 13 | 想使用系统 Qt 可选较小的 `wxreader-catalogfix-system_2.0.2.2_all.deb` | 用 `sudo apt install ./wxreader-catalogfix-system_2.0.2.2_all.deb` 安装 |
 
-各附件附 SHA-256 校验值。macOS 构建没有 Apple Developer ID 公证。[平台依赖与构建说明](docs/桌面构建.md)
+Windows 两种便携包都从实际 ZIP 解压并运行过。macOS/Linux 离线包检查了内置解释器、Qt 浏览器组件的架构及归档完整性。在对应系统上的运行验证单独记在 Release 中。macOS 离线应用没有 Apple Developer ID 签名或公证。[离线包与系统要求](docs/离线包.md) · [原生构建说明](docs/桌面构建.md)
 
 ## 快速开始
 

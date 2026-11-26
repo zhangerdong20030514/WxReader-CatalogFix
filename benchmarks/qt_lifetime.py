@@ -39,6 +39,8 @@ h.OnLoadStart(b,main);h.OnLoadEnd(b,main,200)
 if base=="fixed":
     assert main.count==2 and h.is_ready
     for attr,filename in [('js_inject','inject.js'),('js_compact_catalog','compact_catalog.js')]:
-        assert Cmm.readFile(getattr(ResMap,attr)).encode('utf8')==(repo/'resources/js'/filename).read_bytes()
+        # Git may check out LF resources as CRLF on Windows; compare the source text.
+        embedded = Cmm.readFile(getattr(ResMap,attr)).replace("\r\n", "\n")
+        assert embedded == (repo/'resources/js'/filename).read_text(encoding='utf8')
 print(json.dumps(dict(version=base,silent_notifications=32,retained_sound_objects=sounds,
                       child_frame_loads=40,main_frame_script_injections_from_children=child_injections)))

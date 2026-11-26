@@ -1,0 +1,127 @@
+{
+  "cpython": "3.12.16",
+  "python_release": "20261124",
+  "qt": "6.10.3",
+  "interpreters": {
+    "x86_64-apple-darwin": {
+      "name": "cpython-3.12.16+20261124-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "size": 25002314,
+      "sha256": "6d7ef4efa1adf65f312e6e865040ce03ef8a4bd7e1b45415193295c9ffc0dbdd",
+      "provider": "github"
+    },
+    "aarch64-apple-darwin": {
+      "name": "cpython-3.12.16+20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "size": 25270084,
+      "sha256": "9d6d9d0d85feda3f9cb4eb3e048f0fed21ed280feda087927eaa4fbc7124826f",
+      "provider": "github"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "name": "cpython-3.12.16+20261124-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "size": 34754163,
+      "sha256": "7e1adaea26c959d13aa1120be1ae62a1ea1bb52adcb382679fffe9217e22adff",
+      "provider": "github"
+    },
+    "aarch64-unknown-linux-gnu": {
+      "name": "cpython-3.12.16+20261124-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261124/cpython-3.12.16%2B20261124-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "size": 29463499,
+      "sha256": "518e24b37e356775d82d5609cd9d48e27e211381a39ae416381ba696bf76c25c",
+      "provider": "github"
+    }
+  },
+  "wheels": {
+    "mac": [
+      {
+        "name": "shiboken6-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "url": "https://files.pythonhosted.org/packages/00/0d/ac1380fbb4d247be6b82931797826d8d18d59d96a48d8395d61cca0a4862/shiboken6-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "size": 479931,
+        "sha256": "3827489c2b3059541a71678916716f2867eeeac8724adb6f82de6e69d1b5cfe8",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_essentials-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "url": "https://files.pythonhosted.org/packages/11/09/b14fae948aa38140079dd585c4c11fe42f12ef3be5a417603512547c232f/pyside6_essentials-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "size": 106014872,
+        "sha256": "8d7e2b826ac7f043dbfff487552c220517003927f6cfa14ab6a4824e8623a686",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_addons-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "url": "https://files.pythonhosted.org/packages/6b/ca/e898773690b41908d83b137e8ef08e3de7c6b22b5fdff3074bade12af2b3/pyside6_addons-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "size": 322840060,
+        "sha256": "f2a2e3a7650cd1599996871da5bea76b7fb4b219bc2b4f7927739e86bc1fb9d9",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "url": "https://files.pythonhosted.org/packages/dc/7a/0423ed0ac2794ae082c2cb303490cde245c880df6d6e4bd2f42633cb97e7/pyside6-6.10.3-cp39-abi3-macosx_13_0_universal2.whl",
+        "size": 563312,
+        "sha256": "2d31695fcce3c89ffc621011c6409c0ba1930000d7172dea48994a7744205deb",
+        "provider": "pypi"
+      }
+    ],
+    "linux-x86_64": [
+      {
+        "name": "shiboken6-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/1b/c5/cbc20e31c0d7c47adeb5a6557991ce0eaab7a0288ee3b6aa25edaf3215d7/shiboken6-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "size": 273084,
+        "sha256": "99e8ac3319a2c93a4a8f8bb4512d71a9d43bc9f226f094a80a728d6dcc3e4826",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_essentials-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/df/78/1b2bc96e720c17b35f8d6f54a13d32fbcd4cb8a8fc4a3dba8741711a3ab0/pyside6_essentials-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "size": 77077386,
+        "sha256": "5fb32b48010f513335a2166ac3df279c5996fb96402fd91a4875fc717fe55de0",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_addons-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/3d/fb/9df1103a6b71c35a223ea7ba7898c3aa3b1fb91d1aaf85b78f8a9a468121/pyside6_addons-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "size": 170760635,
+        "sha256": "a9a53a824ba8429953345c89a2dd5dc65d1f1d7e88b6cf1b975a6ef4f4d9760f",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "url": "https://files.pythonhosted.org/packages/85/7f/0e4927abee64073df6fb4065ec1ee8be243247aae14e8354162e9f949379/pyside6-6.10.3-cp39-abi3-manylinux_2_34_x86_64.whl",
+        "size": 563485,
+        "sha256": "36a12f000622e77ef0d98597d2640ae8775954ed900b578eacb6c9fca6cf78fb",
+        "provider": "pypi"
+      }
+    ],
+    "linux-arm64": [
+      {
+        "name": "shiboken6-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "url": "https://files.pythonhosted.org/packages/da/e3/ee446f92a8fd84a46230e6fb811cd914857802a0987ee91d87738e6bad20/shiboken6-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "size": 269936,
+        "sha256": "49d08bff0c36edb839aca0a8059fd771c81b4a0770f38f374542aae03f860c07",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_essentials-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "url": "https://files.pythonhosted.org/packages/73/9d/90c6c356f7a261be3e40d655baaec394622cd58b14fd98fdd582ed0c644a/pyside6_essentials-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "size": 76166253,
+        "sha256": "6f1b226930828caef622aef0f1fe718db54849b29102617bc978c0120368ed6b",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6_addons-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "url": "https://files.pythonhosted.org/packages/89/85/c357b77987339a5eb7ff35a50bb16bcf900780b9a17c36e4f8ac7eccb0e6/pyside6_addons-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "size": 166476210,
+        "sha256": "9938da9ad0d47966cf2064e5d26536e8b6ebcca074c54b2e2bfd0648cd248962",
+        "provider": "pypi"
+      },
+      {
+        "name": "pyside6-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "url": "https://files.pythonhosted.org/packages/74/32/a966aa87e72c3e2429fb4f02472c43f5993cc895c18acc315c62253e40f8/pyside6-6.10.3-cp39-abi3-manylinux_2_39_aarch64.whl",
+        "size": 563485,
+        "sha256": "236a5f4782cbd821cdb92d76c3ff409e6197736bf328d18c483074a7d988793f",
+        "provider": "pypi"
+      }
+    ]
+  }
+}
