@@ -31,6 +31,17 @@ def compressed_tar(files):
     stream = io.BytesIO()
     with gzip.GzipFile(fileobj=stream, mode="wb", mtime=0) as gz:
         with tarfile.open(fileobj=gz, mode="w|", format=tarfile.GNU_FORMAT) as archive:
+            # dpkg creates directories from the archive's directory entries.
+            # In particular, a slim Debian root may not yet have our doc folder.
+            parents = {"."}
+            for name, _, _ in files:
+                parents.update(path.as_posix() for path in Path(name).parents)
+            for parent in sorted(parents, key=lambda value: (value.count("/"), value)):
+                directory = tarfile.TarInfo("./" if parent == "." else "./" + parent)
+                directory.type = tarfile.DIRTYPE
+                directory.mode = 0o755
+                directory.uname = directory.gname = "root"
+                archive.addfile(directory)
             for name, data, mode in sorted(files):
                 info = tarfile.TarInfo("./" + name)
                 info.size = len(data)
