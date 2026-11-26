@@ -8,8 +8,8 @@
 """
 from typing import Union
 
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QWidget, QMenu, QToolBar
+from qt_compat import QAction
+from qt_compat import QWidget, QMenu, QToolBar
 
 from conf.Lang import LanguageKeys
 from conf.Menus import ActionInfo

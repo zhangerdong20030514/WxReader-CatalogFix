@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wxreader-catalogfix"
+version = "2.0.2.post2"
+description = "Desktop WeRead client with a virtualized long chapter list"
+readme = "README.md"
+requires-python = ">=3.10,<3.15"
+license-files = ["LICENSE.md", "licenses/LICENSE.ME", "licenses/LICENSE.QT", "licenses/third-party/Qt/*.txt"]
+dependencies = ["PySide6==6.10.3"]
+authors = [{ name = "WxReader CatalogFix contributors" }]
+
+[project.urls]
+Repository = "https://github.com/zhangerdong20030514/WxReader-CatalogFix"
+Upstream = "https://github.com/DoooReyn/WxReader"
+
+[project.gui-scripts]
+wxreader-catalogfix = "wxreader_catalogfix.command:main"
+
+[tool.setuptools]
+packages = ["wxreader_catalogfix", "wxreader_catalogfix.conf", "wxreader_catalogfix.helper", "wxreader_catalogfix.ui", "wxreader_catalogfix.ui.model", "wxreader_catalogfix.ui.view"]
+package-dir = { wxreader_catalogfix = "app" }
+include-package-data = false

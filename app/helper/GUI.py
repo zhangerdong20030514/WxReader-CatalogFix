@@ -7,9 +7,9 @@
 @Desc    : GUI辅助工具
 """
 
-from PySide6.QtCore import QSize
-from PySide6.QtGui import QColor, QFont, QIcon
-from PySide6.QtWidgets import QWidget
+from qt_compat import QSize
+from qt_compat import QColor, QFont, QIcon
+from qt_compat import QWidget
 
 
 class GUI:

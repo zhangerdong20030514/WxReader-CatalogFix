@@ -1,90 +1,87 @@
 # -*- coding: utf-8 -*-
-
-"""
-@File    : ApplicationController.py
-@Time    : 2022/10/7 15:13
-@Author  : DoooReyn<jl88744653@gmail.com>
-@Desc    : 应用页面
-"""
-
+"""WxReader desktop entry point."""
 import sys
+import tempfile
 from os.path import join
 
-from PySide6.QtCore import QLocale
-from PySide6.QtWidgets import QApplication
-from cefpython3 import cefpython as cef
-
+from qt_compat import QApplication, QLocale, Qt, QtCore, USE_CEF, exec_qt
 from conf.Config import Config
 from conf.Lang import LanguageKeys
 from conf.ResMap import ResMap
-from conf.Resources import qInitResources
+from conf import Resources  # registers the embedded Qt resources on import
 from helper.Cmm import Cmm
 from helper.GUI import GUI
 from helper.I18n import I18n
-from helper.Preferences import gPreferences
+from helper.Preferences import gPreferences, UserKey
 from ui.view.WindowView import WindowView
 
 
-def applyCustomExceptionProxy():
-    """使用自定义全局异常捕获"""
-    # 这里直接用 CEF 的就好
+def initialize_cef(check):
+    from cefpython3 import cefpython as cef
     sys.excepthook = cef.ExceptHook
-
-
-def main():
-    # 调试模式?
-    Config.DEBUG = '--DEBUG' in sys.argv
-
-    # 设置异常代理
-    applyCustomExceptionProxy()
-
-    # 初始化资源
-    qInitResources()
-
-    # 设置语言
-    QLocale.setDefault(QLocale(QLocale.Language.Chinese, QLocale.Country.China))
-
-    # 初始化用户配置
-    gPreferences.init()
-
-    # 初始化 cef
-    cef_module_at = cef.GetModuleDirectory()
-    cef_settings = {
+    cef.Initialize(settings={
         "debug": Config.DEBUG,
-        "locale": join(cef_module_at, Config.LocaleAt),
+        "locale": join(cef.GetModuleDirectory(), Config.LocaleAt),
         "windowless_rendering_enabled": True,
-        "persist_user_preferences": True,
-        "persist_session_cookies": True,
-        "log_file": Cmm.appStorageAt(),
-        "cache_path": Cmm.appStorageAt(),
+        "persist_user_preferences": not check,
+        "persist_session_cookies": not check,
+        "log_file": "" if check else join(Cmm.appStorageAt(), "cef.log"),
+        "log_severity": cef.LOGSEVERITY_DISABLE if check else cef.LOGSEVERITY_DEFAULT,
+        "cache_path": "" if check else Cmm.appStorageAt(),
         "context_menu": {"enabled": False},
-    }
-    cef_switches = {
-        "disable-gpu": "",
-        "disable-gpu-compositing": "",
-    }
-    cef.Initialize(settings=cef_settings, switches=cef_switches)
+    }, switches={"disable-gpu": "", "disable-gpu-compositing": ""})
+    return cef
 
-    # 创建应用
+
+def run(check=False):
+    Config.DEBUG = "--DEBUG" in sys.argv
+    if not USE_CEF:
+        QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
+    QLocale.setDefault(QLocale(QLocale.Language.Chinese, QLocale.Country.China))
+    gPreferences.init()
+    if check:
+        gPreferences.set(UserKey.Reader.LatestUrl, "about:blank")
+        gPreferences.set(UserKey.Reader.Scrollable, False)
+    cef = initialize_cef(check) if USE_CEF else None
     app = QApplication(sys.argv)
     app.setStyleSheet(Cmm.readFile(ResMap.theme_default))
     app.setWindowIcon(GUI.icon(ResMap.icon_app))
     app.setApplicationName(Config.AppName)
     app.setApplicationDisplayName(I18n.text(LanguageKeys.app_name))
 
-    # 创建应用主窗口
     win = WindowView()
+    if check:
+        from desktop_smoke import SmokeTest
+        win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        if sys.platform == "win32":
+            win.move(-20000, -20000)
+        probe = SmokeTest(win)
+        probe.start()
     win.show()
-    win.activateWindow()
-    win.raise_()
-    app.exec()
-
-    # 释放 CEF
+    if not check:
+        win.activateWindow()
+        win.raise_()
+    result = exec_qt(app)
+    if check:
+        result = 0 if probe.passed else 1
+        del probe
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     del win
-    del app
-    cef.Shutdown()
-    sys.exit(0)
+    if cef is not None:
+        del app
+        cef.Shutdown()
+    return result
+
+
+def main():
+    if "--smoke-test" not in sys.argv:
+        return run()
+    # Keep all test state out of the reader's real profile. WebEngine's child
+    # process can retain a file handle briefly on Windows during shutdown.
+    with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp:
+        Config.StoragePath = temp
+        return run(check=True)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

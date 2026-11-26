@@ -1,7 +1,8 @@
-"""Assemble WxReader from a prepared x64 Python 3.7 EMBED distribution and pinned Windows wheels."""
+"""Assemble a Windows desktop archive from a matching Python 3.7 embedded runtime and wheels."""
 import argparse
 import os
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -37,9 +38,25 @@ def copy_tree(src, dst, excluded=()):
     shutil.copytree(str(src), str(dst),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.log", *excluded))
 
-def assemble(runtime, output):
+def pe_machine(path):
+    with path.open("rb") as stream:
+        if stream.read(2) != b"MZ":
+            raise ValueError("Missing DOS header: " + str(path))
+        stream.seek(0x3c)
+        offset = struct.unpack("<I", stream.read(4))[0]
+        stream.seek(offset)
+        if stream.read(4) != b"PE\0\0":
+            raise ValueError("Missing PE header: " + str(path))
+        return struct.unpack("<H", stream.read(2))[0]
+
+def assemble(runtime, output, arch):
     if not (runtime / "python37.dll").is_file():
-        raise SystemExit("--runtime must point to the x64 embedded Python 3.7 directory")
+        raise SystemExit("--runtime must point to an embedded Python 3.7 directory")
+    expected = {"x86": 0x14c, "x64": 0x8664}[arch]
+    qt_name = "PySide2" if arch == "x86" else "PySide6"
+    binding_name = "shiboken2" if arch == "x86" else "shiboken6"
+    if pe_machine(runtime / "python.exe") != expected:
+        raise SystemExit("Python architecture does not match --arch " + arch)
     if output.exists() and any(output.iterdir()):
         raise SystemExit("Choose an empty output directory for the portable release")
     site = runtime / "Lib" / "site-packages"
@@ -59,9 +76,14 @@ def assemble(runtime, output):
         if (site / "cefpython3" / folder).is_dir():
             copy_tree(site / "cefpython3" / folder, package / "cefpython3" / folder)
 
-    qt = site / "PySide6"
-    target = package / "PySide6"
-    for name in QT_FILES:
+    qt = site / qt_name
+    target = package / qt_name
+    qt_files = QT_FILES
+    if arch == "x86":
+        qt_files = tuple(name.replace("Qt6", "Qt5").replace("pyside6", "pyside2") for name in QT_FILES)
+        qt_files += ("Qt5Qml.dll", "Qt5Pdf.dll", "libEGL.dll", "libGLESv2.dll",
+                     "d3dcompiler_47.dll", "opengl32sw.dll", "qt.conf")
+    for name in qt_files:
         copy_file(qt / name, target / name)
         stub = (qt / name).with_suffix(".pyi")
         if stub.is_file():
@@ -75,25 +97,32 @@ def assemble(runtime, output):
     for name in ("qt_zh_CN.qm", "qtbase_zh_CN.qm"):
         if (qt / "translations" / name).is_file():
             copy_file(qt / "translations" / name, target / "translations" / name)
-    copy_tree(site / "shiboken6", package / "shiboken6", ("*.lib", "*.h"))
-    for folder in ("cefpython3-66.0.dist-info", "PySide6_Essentials-6.4.3.dist-info",
-                   "shiboken6-6.4.3.dist-info"):
+    copy_tree(site / binding_name, package / binding_name, ("*.lib", "*.h"))
+    qt_meta = (("PySide2-5.15.2.1.dist-info", "shiboken2-5.15.2.1.dist-info") if arch == "x86"
+               else ("PySide6_Essentials-6.4.3.dist-info", "shiboken6-6.4.3.dist-info"))
+    for folder in ("cefpython3-66.0.dist-info",) + qt_meta:
         for file in (site / folder).iterdir():
             if file.name == "METADATA" or "license" in file.name.lower():
                 copy_file(file, output / "licenses" / folder / file.name)
 
     launcher = ROOT / "scripts/package/WxReaderLauncher.cs"
     copy_file(launcher, output / "source" / launcher.name)
-    csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
+    csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework/v4.0.30319/csc.exe"
+    subprocess.run([str(csc), "/nologo", "/target:winexe", "/platform:" + arch, "/optimize+",
                     "/codepage:65001", "/reference:System.Windows.Forms.dll",
                     "/win32icon:" + str(ROOT / "resources/icon/app.ico"),
                     "/out:" + str(output / "WxReader.exe"), str(launcher)], check=True)
+    for binary in (output / "WxReader.exe", output / "runtime/pythonw.exe",
+                   package / qt_name / "QtCore.pyd", package / "cefpython3/cefpython_py37.pyd",
+                   package / "cefpython3/libcef.dll", package / "cefpython3/subprocess.exe"):
+        if pe_machine(binary) != expected:
+            raise SystemExit("Mixed architecture in release: " + str(binary))
     print(output / "WxReader.exe")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", required=True, type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--arch", choices=("x64", "x86"), default="x64")
     args = parser.parse_args()
-    assemble(args.runtime.resolve(), args.out.resolve())
+    assemble(args.runtime.resolve(), args.out.resolve(), args.arch)

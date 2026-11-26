@@ -1,12 +1,20 @@
 # WxReader CatalogFix
 
-Windows 上的微信读书自动阅读器，支持最小化到任务栏后继续阅读。这个版本基于 [DoooReyn/WxReader v2.0.2](https://github.com/DoooReyn/WxReader)，主要改进了长目录的滚动、排序和章节跳转，也修复了反复选中文字和播放提示音时的内存占用问题。
+微信读书桌面阅读器，保留自动阅读和长目录快捷操作。这个版本基于 [DoooReyn/WxReader v2.0.2](https://github.com/DoooReyn/WxReader)，改进了长目录的滚动、排序和章节跳转，也修复了反复选中文字和播放提示音时的对象累积。
 
-**[下载 Windows 64 位便携版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)**
+**[下载桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)**
+
+| 系统 | 选哪个文件 | 打开方法 |
+| --- | --- | --- |
+| Windows | 64 位选 `Windows-x64.zip`；32 位选 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
+| macOS | Apple 芯片选 `macOS-arm64.dmg`；Intel 选 `macOS-x86_64.dmg` | 打开磁盘映像，将 `WxReader.app` 拖入“应用程序” |
+| Ubuntu / Linux | Intel、AMD 64 位选 x86_64（Debian 包名为 amd64），ARM64 选 arm64 | Ubuntu 24.04 可安装本地 `.deb`；兼容发行版可解压 `.tar.gz` 后运行 `WxReader` |
+
+各附件附 SHA-256 校验值。macOS 构建没有 Apple Developer ID 公证。[平台依赖与构建说明](docs/桌面构建.md)
 
 ## 快速开始
 
-1. 下载文件名以 `Windows-x64.zip` 结尾的压缩包，完整解压后双击 `WxReader.exe`。如果正在使用原版，先退出原版。
+1. 从 Releases 选对应系统和处理器的包启动应用。如果正在使用同一台电脑上的旧版，先退出旧版。
 2. 登录微信读书，从书架打开一本书，按 `F10` 开始自动阅读，再按一次暂停。用 `+` 和 `-` 调整滚动速度。
 3. 需要用电脑做别的事时，直接最小化阅读器就行。读完整本书时，阅读器会提示并尝试显示主窗口。
 
@@ -24,7 +32,7 @@ Windows 上的微信读书自动阅读器，支持最小化到任务栏后继续
 
 ## 从源码运行
 
-测试环境为 Windows x64、Python 3.7.9 和 PySide6 6.4.3。在仓库根目录执行以下命令即可启动。
+Windows x64 的原版 CEF 环境使用 Python 3.7.9 和 PySide6 6.4.3。Windows x86 在 32 位 Python 3.7.9 环境中安装 `requirements/windows-x86.txt`。以下是 x64 示例。
 
 ```powershell
 py -3.7 -m venv .venv
@@ -32,7 +40,9 @@ py -3.7 -m venv .venv
 .\.venv\Scripts\python.exe app\Application.py
 ```
 
-[打包说明](scripts/package/CatalogFix.md) · [性能测试记录](benchmarks/README.md)
+macOS 或 Linux 可用目标 CPU 的 Python 3.12 建虚拟环境，安装 `requirements/desktop-webengine.txt` 后运行 `python app/Application.py`。GitHub Release 中的 Python wheel 同样依赖相应平台的 PySide6。
+
+[Windows 打包说明](scripts/package/CatalogFix.md) · [macOS/Linux 打包说明](docs/桌面构建.md) · [性能测试记录](benchmarks/README.md)
 
 ## 致谢与许可
 

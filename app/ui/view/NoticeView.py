@@ -8,9 +8,9 @@
 """
 from enum import Enum, unique
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QTextBlockFormat, QTextOption
-from PySide6.QtWidgets import QDialog, QTextBrowser, QVBoxLayout
+from qt_compat import Qt
+from qt_compat import QTextBlockFormat, QTextOption
+from qt_compat import QDialog, QTextBrowser, QVBoxLayout
 
 from helper.GUI import GUI
 from ui.view.ViewDelegate import ViewDelegate

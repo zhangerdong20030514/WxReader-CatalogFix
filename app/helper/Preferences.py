@@ -73,10 +73,11 @@ class Preferences:
 
     def __init__(self):
         self._data = {}
-        self.config_at = Cmm.appConfigAt()
+        self.config_at = None
 
     def init(self):
         """初始化：创建配置、读取数据到内存"""
+        self.config_at = Cmm.appConfigAt()
         Cmm.mkdir(Cmm.appStorageAt())
         self._read()
 

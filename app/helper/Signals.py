@@ -7,7 +7,7 @@
 @Desc    : 基础信号源
 """
 
-from PySide6.QtCore import Signal, QObject
+from qt_compat import Signal, QObject
 
 from helper.Cmm import Cmm
 

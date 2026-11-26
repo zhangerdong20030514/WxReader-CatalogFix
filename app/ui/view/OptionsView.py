@@ -6,8 +6,8 @@
 @Author  : DoooReyn<jl88744653@gmail.com>
 @Desc    : 选项视图
 """
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, QSpinBox
+from qt_compat import Qt
+from qt_compat import QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, QSpinBox
 
 from conf.Lang import LanguageKeys
 from conf.Views import Views

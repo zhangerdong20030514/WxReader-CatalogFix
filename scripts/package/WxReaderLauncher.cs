@@ -4,13 +4,13 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("WxReader 2.0.2 目录修复版")]
+[assembly: AssemblyTitle("WxReader CatalogFix")]
 [assembly: AssemblyProduct("WxReader")]
-[assembly: AssemblyVersion("2.0.2.1")]
+[assembly: AssemblyVersion("2.0.2.2")]
 internal static class WxReaderLauncher
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
         string root = AppDomain.CurrentDomain.BaseDirectory;
         string python = Path.Combine(root, "runtime", "pythonw.exe");
@@ -19,10 +19,17 @@ internal static class WxReaderLauncher
         {
             if (!File.Exists(python) || !File.Exists(app))
                 throw new FileNotFoundException("请将修复版整个文件夹解压到同一位置，再启动 WxReader。");
-            var start = new ProcessStartInfo(python, "\"" + app + "\"") {
+            bool smoke = args.Length == 1 && args[0] == "--smoke-test";
+            var start = new ProcessStartInfo(python, "\"" + app + "\"" + (smoke ? " --smoke-test" : "")) {
                 WorkingDirectory = Path.Combine(root, "app"), UseShellExecute = false
             };
-            using (var process = Process.Start(start)) { return process == null ? 1 : 0; }
+            using (var process = Process.Start(start))
+            {
+                if (process == null) return 1;
+                if (!smoke) return 0;
+                process.WaitForExit();
+                return process.ExitCode;
+            }
         }
         catch (Exception ex)
         {

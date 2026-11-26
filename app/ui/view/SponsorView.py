@@ -6,8 +6,8 @@
 @Author  : DoooReyn<jl88744653@gmail.com>
 @Desc    : 赞助页面
 """
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QWidget
+from qt_compat import QPixmap
+from qt_compat import QDialog, QGridLayout, QLabel, QWidget
 
 from conf.Lang import LanguageKeys
 from conf.ResMap import ResMap

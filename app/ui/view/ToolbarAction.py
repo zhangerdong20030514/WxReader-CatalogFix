@@ -8,8 +8,8 @@
 """
 from abc import abstractmethod, ABC
 
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QToolBar
+from qt_compat import QAction
+from qt_compat import QToolBar
 
 from helper.Preferences import gPreferences, UserKey
 

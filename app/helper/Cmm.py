@@ -11,7 +11,7 @@ from os import makedirs
 from os.path import join, isfile
 from traceback import format_exc, print_exc
 
-from PySide6.QtCore import QStandardPaths, QFile, QIODevice, QCoreApplication
+from qt_compat import QStandardPaths, QFile, QIODevice, QCoreApplication
 
 from conf.Config import Config
 from conf.Sound import WindowsSounds
@@ -61,7 +61,7 @@ class Cmm:
     @staticmethod
     def appStorageAt():
         """应用缓存路径"""
-        return join(Cmm.localCacheAt(), Config.AppName)
+        return Config.StoragePath or join(Cmm.localCacheAt(), Config.AppName)
 
     @staticmethod
     def appConfigAt():

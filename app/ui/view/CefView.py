@@ -1,6 +1,8 @@
+import ctypes
+from ctypes import wintypes
 from typing import Optional
 
-from PySide6.QtWidgets import QWidget, QFileDialog
+from qt_compat import QWidget
 from cefpython3 import cefpython as cef
 
 from conf.Lang import LanguageKeys
@@ -10,7 +12,19 @@ from helper.I18n import I18n
 from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
+from ui.view.ReaderCommands import ReaderCommands
 
+_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_user32.GetClientRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
+_user32.SetWindowPos.argtypes = (wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                 ctypes.c_int, ctypes.c_int, wintypes.UINT)
+
+
+def install_reader(handler, frame):
+    frame.ExecuteJavascript(handler.js_catalog)
+    frame.ExecuteJavascript(handler.js_inject)
+    handler.is_ready = True
+    gSignals.cef_load_finished.emit()
 
 class ClientHandler(object):
     """CEF浏览器事件监听"""
@@ -58,10 +72,7 @@ class ClientHandler(object):
         # print("=> LoadHandler::OnLoadEnd()")
         # print("     http code: ", http_code)
         if 200 <= http_code < 300 or http_code == 304:
-            frame.ExecuteJavascript(self.js_catalog)
-            frame.ExecuteJavascript(self.js_inject)
-            gSignals.cef_load_finished.emit()
-            self.is_ready = True
+            install_reader(self, frame)
         else:
             self.is_ready = False
 
@@ -93,8 +104,7 @@ class ClientHandler(object):
                 gSignals.cef_short_cut.emit(key)
             return False
 
-
-class CefView(QWidget):
+class CefView(QWidget, ReaderCommands):
     """Qt CEF 部件"""
 
     def __init__(self, host: QWidget):
@@ -107,6 +117,10 @@ class CefView(QWidget):
         self.host = host
         self.browser: Optional[cef.PyBrowser] = None
         self.handler: Optional[ClientHandler] = None
+
+    @property
+    def is_ready(self):
+        return self.handler is not None and self.handler.is_ready
 
     def embedBrowser(self):
         """嵌入 CEF 窗体"""
@@ -130,23 +144,6 @@ class CefView(QWidget):
         jsb.SetFunction(CefModel.PyMethod.SavedNotes, self.savedNotes)
         self.browser.SetJavascriptBindings(jsb)
 
-    def sendAction(self, act: int):
-        """执行 JS -> Py 动作"""
-        if act in CefModel.Action.values:
-            if act == CefModel.Action.ScrollToEnd:
-                self.doPageTurning()
-            elif act == CefModel.Action.ReadingFinished:
-                self.doReadingFinished()
-        else:
-            print(f"[未知的动作] {act}")
-
-    def savedNotes(self, filename, content):
-        """执行导出笔记"""
-        title = I18n.text(LanguageKeys.tips_export_note)
-        where, _ = QFileDialog.getSaveFileName(self, title, filename, filter='*.md')
-        if len(where) > 0:
-            Cmm.saveAs(where, content)
-
     def handleId(self):
         """CEF 窗口ID"""
         return int(self.winId())
@@ -157,10 +154,6 @@ class CefView(QWidget):
             gPreferences.set(UserKey.Reader.LatestUrl, self.browser.GetUrl())
             self.browser.CloseBrowser(True)
             self.browser = None
-
-    def isReading(self):
-        """是否在阅读页面"""
-        return CefModel.isBookUrl(self.url())
 
     def url(self):
         """当前页面网址"""
@@ -180,14 +173,26 @@ class CefView(QWidget):
     def moveEvent(self, _):
         """Webview 移动同步"""
         if self.browser:
-            cef.WindowUtils().OnSize(self.handleId(), 0, 0, 0)
             self.browser.NotifyMoveOrResizeStarted()
 
     def resizeEvent(self, event):
         """窗口尺寸同步"""
         if self.browser:
-            cef.WindowUtils().OnSize(self.handleId(), 0, 0, 0)
+            self._size_child()
             self.browser.NotifyMoveOrResizeStarted()
+
+    def showEvent(self, event):
+        super(CefView, self).showEvent(event)
+        if self.browser:
+            self._size_child()
+
+    def _size_child(self):
+        # CEF's HWND uses device pixels. Query its actual Qt parent client rect,
+        # including on WOW64 and high-DPI Windows, without activating a window.
+        rect = wintypes.RECT()
+        if _user32.GetClientRect(self.handleId(), ctypes.byref(rect)):
+            _user32.SetWindowPos(self.browser.GetWindowHandle(), None, 0, 0,
+                                 rect.right - rect.left, rect.bottom - rect.top, 0x0014)
 
     def executeFunction(self, *args):
         """调用 Js Function"""
@@ -205,55 +210,7 @@ class CefView(QWidget):
         """当前页面 Frame"""
         return self.browser.GetMainFrame()
 
-    def doPageTurning(self):
-        """翻页/下一章"""
-        if self.isReading() and self.scrollable() and self.handler.is_ready:
-            self.executeFunction(CefModel.JsMethod.NextChapter)
-
-    # noinspection PyMethodMayBeStatic
-    def doReadingFinished(self):
-        """全书完"""
-        gSignals.reader_reading_finished.emit()
-
-    def doExport(self):
-        """导出笔记"""
-        if self.isReading() and self.handler.is_ready:
-            self.executeFunction(CefModel.JsMethod.ExportNotes)
-
-    def doTheme(self):
-        """切换主题"""
-        if self.isReading() and self.handler.is_ready:
-            self.executeFunction(CefModel.JsMethod.ChangeTheme)
-
-    def doAuto(self):
-        """切换自动阅读"""
-        self.doScroll()
-
-    def doSpeed(self):
-        """更新阅读速度"""
-        self.doScroll()
-
-    def doScroll(self):
-        """执行页面滚动"""
-        if self.scrollable() and self.isReading() and self.handler.is_ready:
-            self.executeFunction(CefModel.JsMethod.DoScroll, self.speed())
-
-    @staticmethod
-    def updateState(state: str):
-        """更新状态"""
-        gSignals.reader_status_tip_updated.emit(state)
-
     @staticmethod
     def runLoop():
         """CEF事件循环"""
         cef.MessageLoopWork()
-
-    @staticmethod
-    def scrollable():
-        """是否自动阅读"""
-        return gPreferences.get(UserKey.Reader.Scrollable)
-
-    @staticmethod
-    def speed():
-        """当前阅读速度"""
-        return gPreferences.get(UserKey.Reader.Speed)

@@ -8,8 +8,8 @@
 """
 from typing import Optional
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (
+from qt_compat import Qt, QTimer, USE_CEF, exec_qt
+from qt_compat import (
     QLabel,
     QMainWindow,
     QMenu,
@@ -29,7 +29,10 @@ from helper.NetHelper import NetHelper
 from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
-from ui.view.CefView import CefView
+if USE_CEF:
+    from ui.view.CefView import CefView as BrowserView
+else:
+    from ui.view.WebEngineView import WebEngineView as BrowserView
 from ui.view.NoticeView import NoticeView, ContentFillType
 from ui.view.OptionsView import OptionsView
 from ui.view.SponsorView import SponsorView
@@ -112,7 +115,7 @@ class _View(ViewDelegate):
         self.ui_tray.show()
 
         # Webview
-        self.ui_cef = CefView(self.view)
+        self.ui_cef = BrowserView(self.view)
 
 
 class WindowView(QMainWindow):
@@ -127,7 +130,8 @@ class WindowView(QMainWindow):
 
         self.setupUi()
         self.setupSignals()
-        self.setupCefTimer()
+        if USE_CEF:
+            self.setupCefTimer()
         self.setupReadingTimer()
 
     def setupUi(self):
@@ -140,13 +144,13 @@ class WindowView(QMainWindow):
         self.setWindowIcon(GUI.icon(ResMap.icon_app))
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.view.ui_tool_bar)
         self.setStatusBar(self.view.ui_status_bar)
+        self.setCentralWidget(self.view.ui_cef)
         self.view.ui_cef.resize(self.size())
         self.view.ui_cef.embedBrowser()
         self.view.ui_edit_url.setText(gPreferences.get(UserKey.Reader.LatestUrl))
         self.view.stateful_act_auto.onLoad()
         self.view.stateful_act_pinned.onLoad()
         self.refreshSpeed()
-        self.setCentralWidget(self.view.ui_cef)
 
     def setupSignals(self):
         """关联信号"""
@@ -243,7 +247,8 @@ class WindowView(QMainWindow):
     def stopCef(self):
         """停止 CEF 更新"""
         self.timer_reading.stop()
-        self.timer_cef.stop()
+        if self.timer_cef is not None:
+            self.timer_cef.stop()
         self.view.ui_cef.quit()
 
     def onAutoReading(self):
@@ -329,29 +334,29 @@ class WindowView(QMainWindow):
     @staticmethod
     def onToolbarSponsor():
         """打开赞助视图"""
-        SponsorView().exec()
+        exec_qt(SponsorView())
 
     @staticmethod
     def onToolbarHelp():
         """打开帮助视图"""
-        NoticeView(Views.Help,
+        exec_qt(NoticeView(Views.Help,
                    UserKey.Help.WinRect,
                    I18n.text(LanguageKeys.toolbar_help),
                    Cmm.readFile(ResMap.html_help),
                    ContentFillType.Html
-                   ).exec()
+                   ))
 
     @staticmethod
     def onToolbarAbout():
         """打开关于视图"""
-        NoticeView(Views.About,
+        exec_qt(NoticeView(Views.About,
                    UserKey.About.WinRect,
                    I18n.text(LanguageKeys.toolbar_about),
                    Cmm.readFile(ResMap.html_about),
                    ContentFillType.Html
-                   ).exec()
+                   ))
 
     @staticmethod
     def onToolbarProfile():
         """打开选项视图"""
-        OptionsView().exec()
+        exec_qt(OptionsView())

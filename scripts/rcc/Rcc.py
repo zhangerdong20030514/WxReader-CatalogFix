@@ -13,7 +13,8 @@
 
 from os import listdir, sep, walk
 from os.path import basename, dirname, isdir, isfile, join, relpath, splitext
-from subprocess import Popen
+from pathlib import Path
+from subprocess import run
 
 
 class Config:
@@ -126,7 +127,11 @@ if __name__ == '__main__':
     qrc.close()
 
     # qrc 转 py
-    with open(Config.QRC_PY_AT, 'w', encoding=Config.ENCODING):
-        cmd = 'pyside6-rcc %s -o %s' % (Config.QRC_RAW_AT, Config.QRC_PY_AT)
-        Popen(cmd, cwd=Config.PROGRAM_AT)
-        print('Done!')
+    destination = Path(Config.QRC_PY_AT).resolve()
+    run(['pyside6-rcc', str(Path(Config.QRC_RAW_AT).resolve()), '-o', str(destination)], check=True)
+    module = destination.read_text(encoding=Config.ENCODING)
+    if 'from PySide6 import QtCore' not in module:
+        raise RuntimeError('Unexpected Qt resource generator output')
+    destination.write_text(module.replace('from PySide6 import QtCore', 'from qt_compat import QtCore', 1),
+                           encoding=Config.ENCODING)
+    print('Done!')
