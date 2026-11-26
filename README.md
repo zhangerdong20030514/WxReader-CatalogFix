@@ -7,11 +7,12 @@
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
 | Windows | 64 位选 `Windows-x64.zip`；32 位选 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
+| Windows 11 ARM | 推荐 `Windows-x64.zip`，x86 ZIP 也通过了兼容模式验证 | 使用 Windows 的 x64／x86 仿真层 |
 | macOS | Apple 芯片选 `macOS-arm64`，Intel 选 `macOS-x86_64` | 打开 `.dmg` 后将应用拖到“应用程序”，或完整解压 `.app.zip` |
 | Ubuntu 24.04 / Linux | Intel、AMD 64 位选 `amd64.deb` 或 `Linux-x86_64.tar.gz`，ARM64 选 `arm64.deb` 或 `Linux-arm64.tar.gz` | 用 `sudo apt install ./文件名.deb` 安装，或解压 tar 包并运行 `./WxReader` |
 | Debian 13 | 想使用发行版自带的 Qt，可选较小的 `wxreader-catalogfix-system_2.0.2.2_all.deb` | 用 apt 安装，让系统解析本机架构所需的依赖 |
 
-Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Silicon 包分别在相应的 Mac 上启动，Linux x86-64 与 ARM64 的自带 Qt 版本分别在对应的 Ubuntu 运行器上启动。macOS 包使用临时签名，未做 Apple Developer ID 签名或公证。下载校验和及各附件的测试范围见 Release。[原生构建说明](docs/桌面构建.md) · [构建验证](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45784831951)
+Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Silicon 包分别在相应的 Mac 上启动，Linux x86-64 与 ARM64 的自带 Qt 版本分别在对应的 Ubuntu 运行器上启动。macOS 包使用临时签名，未做 Apple Developer ID 签名或公证。下载校验和及各附件的测试范围见 Release。[原生构建说明](docs/桌面构建.md) · [原生构建验证](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45784831951) · [附加兼容性检查](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45787922674)
 
 ## 快速开始
 
