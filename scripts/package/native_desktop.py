@@ -20,7 +20,9 @@ DEB_DEPENDS = (
     "libfontconfig1, libfreetype6, libdbus-1-3, libx11-6, libx11-xcb1, libxcb1, libxcb-cursor0, "
     "libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-render-util0, libxcb-xinerama0, "
     "libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libxext6, libxcomposite1, libxdamage1, "
-    "libxfixes3, libxrender1, libxrandr2, libxtst6, libgbm1, libdrm2, libegl1, libgl1, libopengl0"
+    "libxfixes3, libxrender1, libxrandr2, libxtst6, libgbm1, libdrm2, libegl1, libgl1, libopengl0, "
+    "libxcb-shape0, libxcb-dri3-0, libxcb-randr0, libxcb-sync1, libxcb-xfixes0, libxkbfile1, "
+    "libopus0, libpulse0, libwebp7, libwebpmux3, libwebpdemux2, libsnappy1v5, libminizip1t64 | libminizip1, liblcms2-2"
 )
 
 
@@ -120,6 +122,8 @@ def validate_bins(bundle, main, mac, arch):
 
 def macos(work, bundle, out, arch):
     command("codesign", "--verify", "--deep", "--strict", bundle)
+    zipped = out / (PRODUCT + "-macOS-" + arch + ".app.zip")
+    command("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", bundle, zipped)
     image_src = work / "dmg"
     image_src.mkdir()
     command("ditto", bundle, image_src / bundle.name)
@@ -135,9 +139,15 @@ def macos(work, bundle, out, arch):
         app = mounted / "WxReader.app"
         exe = app / "Contents/MacOS/WxReader"
         validate_bins(app, exe, True, arch)
-        return [dmg], smoke(exe, work / "gui-smoke.json")
+        result = smoke(exe, work / "gui-smoke.json")
     finally:
         command("hdiutil", "detach", "-quiet", mounted)
+    unpacked = work / "app-zip-check"
+    command("ditto", "-x", "-k", zipped, unpacked)
+    unpacked_app = unpacked / bundle.name
+    command("codesign", "--verify", "--deep", "--strict", unpacked_app)
+    result["app_zip_smoke"] = smoke(unpacked_app / "Contents/MacOS/WxReader", work / "zip-smoke.json")["ok"]
+    return [dmg, zipped], result
 
 
 def linux(work, bundle, out, arch, ico):
@@ -174,6 +184,11 @@ def linux(work, bundle, out, arch, ico):
     with tarfile.open(archive) as tf, tf.extractfile("WxReader-CatalogFix/WxReader") as entry:
         if hashlib.file_digest(entry, "sha256").hexdigest() != sha(installed / "WxReader"):
             raise RuntimeError("DEB and tar launchers differ")
+    unpacked = work / "tar-check"
+    with tarfile.open(archive) as tf:
+        tf.extractall(unpacked, filter="data")
+    portable = unpacked / "WxReader-CatalogFix"
+    result["tar_smoke"] = smoke(portable / "WxReader", work / "tar-smoke.json")["ok"]
     return [archive, deb], result
 
 

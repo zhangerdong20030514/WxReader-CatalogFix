@@ -76,10 +76,10 @@ def run(check=False):
 def main():
     if "--smoke-test" not in sys.argv:
         return run()
-    # Keep all test state out of the reader's real profile. WebEngine's child
-    # process can retain a file handle briefly on Windows during shutdown.
-    with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp:
+    from desktop_smoke import serve_fixture
+    with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp, serve_fixture() as origin:
         Config.StoragePath = temp
+        Config.CheckOrigin = origin
         return run(check=True)
 
 

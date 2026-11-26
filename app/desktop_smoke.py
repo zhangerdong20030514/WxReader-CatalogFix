@@ -5,11 +5,15 @@ import platform
 import struct
 import sys
 import time
+import threading
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from qt_compat import QtCore, QTimer, USE_CEF
 from helper.Signals import gSignals
+from conf.Config import Config
 
-URL = "https://weread.qq.com/web/reader/wxreader-offline-port-test"
+FIXTURE_PATH = "/web/reader/wxreader-offline-port-test"
 HTML = """<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>body{margin:0}.readerCatalog{display:none;width:420px;height:580px}.readerCatalog_list_scroll_area{height:440px;overflow:auto}li{height:44px}</style>
@@ -47,6 +51,36 @@ PROBE = """(async function(){
 })()"""
 
 
+@contextmanager
+def serve_fixture():
+    # An actual successful top-level navigation works consistently on every
+    # Chromium backend, including on a read-only mounted macOS disk image.
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != FIXTURE_PATH:
+                self.send_error(404)
+                return
+            body = HTML.encode("utf8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, fmt, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield "http://127.0.0.1:" + str(server.server_port)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+
+
 class SmokeTest:
     def __init__(self, window):
         self.window = window
@@ -54,41 +88,47 @@ class SmokeTest:
         self.passed = False
         self.done = False
         self.started = time.monotonic()
-        self.fixture_installed = False
         self.timer = QTimer(window)
+        self.diagnostics = {}
+        self.last_snapshot = 0.0
 
     def start(self):
         gSignals.reader_status_tip_updated.connect(self.received)
+        if not USE_CEF:
+            self.view.web.loadFinished.connect(lambda ok: self.diagnostics.update(load_ok=ok))
+            self.view.web.page().renderProcessTerminated.connect(
+                lambda status, code: self.diagnostics.update(renderer_exit=code, reason=str(status)))
         self.timer.timeout.connect(self.poll)
         self.timer.start(400)
         QTimer.singleShot(200, self.load_fixture)
 
     def load_fixture(self):
+        url = Config.CheckOrigin + FIXTURE_PATH
         if USE_CEF:
-            self.view.page().LoadString(HTML, URL)
+            self.view.page().LoadUrl(url)
         else:
-            self.view.web.setHtml(HTML, QtCore.QUrl(URL))
+            self.view.web.setUrl(QtCore.QUrl(url))
 
     def poll(self):
         if self.done:
             return
         if time.monotonic() - self.started > 55:
-            self.finish({"ok": False, "error": "Timed out waiting for the offline catalogue", "ready": self.view.is_ready, "url": self.view.url()})
+            self.finish({"ok": False, "error": "Timed out waiting for the offline catalogue",
+                         "ready": self.view.is_ready, "url": self.view.url()[:160],
+                         "diagnostics": self.diagnostics})
             return
         if USE_CEF:
-            frame = self.view.page()
-            if frame.GetUrl() != URL:
-                return
-            if not self.fixture_installed:
-                # LoadString is an in-memory document with no HTTP status. Use the
-                # same installation path as a successful real main-frame navigation.
-                from ui.view.CefView import install_reader
-                install_reader(self.view.handler, frame)
-                self.fixture_installed = True
-            frame.ExecuteJavascript(PROBE)
+            self.view.page().ExecuteJavascript(PROBE)
         else:
             from ui.view.WebEngineView import WORLD
             self.view.web.page().runJavaScript(PROBE, WORLD)
+            if time.monotonic() - self.last_snapshot >= 3:
+                self.last_snapshot = time.monotonic()
+                state = """JSON.stringify({origin:location.origin,document:document.readyState,
+                    bridge:typeof window.updateState,catalog:!!window.__wxReaderLargeCatalog,
+                    page:!!window.__wxReaderPageInstalled,rows:document.querySelectorAll('.readerCatalog_list_item').length})"""
+                self.view.web.page().runJavaScript(state, WORLD,
+                    lambda value: self.diagnostics.update(page_state=value) if value else None)
 
     def received(self, status):
         if status.startswith("WX_PORT:") and not self.done:

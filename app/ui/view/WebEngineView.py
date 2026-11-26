@@ -2,14 +2,16 @@
 import json
 from os.path import join
 
-from PySide6.QtCore import QFile, QIODevice, QObject, Qt, QUrl, Slot
+from PySide6.QtCore import QCoreApplication, QFile, QIODevice, QObject, Qt, QUrl, Slot
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from conf.ResMap import ResMap
+from conf.Config import Config
 from helper.Cmm import Cmm
+from helper.ReaderResources import catalogue_source
 from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
@@ -50,14 +52,14 @@ def reader_script():
     if not channel_js.open(QIODevice.ReadOnly):
         raise RuntimeError("Qt WebChannel JavaScript resource is missing")
     bootstrap = bytes(channel_js.readAll()).decode("utf8")
-    catalog = Cmm.readFile(ResMap.js_compact_catalog)
+    catalog = catalogue_source()
     commands = Cmm.readFile(ResMap.js_inject)
     if not catalog or not commands:
         raise RuntimeError("WxReader's bundled reading scripts are missing")
     js = """
     (function () {
-        if (window.top !== window || location.origin !== 'https://weread.qq.com') return;
-    """ + bootstrap + """
+        if (window.top !== window || location.origin !== %s) return;
+    """ % json.dumps(Config.CheckOrigin or "https://weread.qq.com") + bootstrap + """
         new QWebChannel(qt.webChannelTransport, function (channel) {
             const bridge = channel.objects.wxreader;
             window.updateState = value => bridge.status(String(value));
@@ -90,11 +92,16 @@ class WebEngineView(QWidget, ReaderCommands):
         layout.addWidget(self.web)
 
     def embedBrowser(self):
-        self.profile = QWebEngineProfile("WxReader", self)
-        storage = join(Cmm.appStorageAt(), "WebEngine")
-        self.profile.setPersistentStoragePath(join(storage, "profile"))
-        self.profile.setCachePath(join(storage, "cache"))
-        self.profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+        owner = QCoreApplication.instance()
+        if Config.CheckOrigin:
+            self.profile = QWebEngineProfile(owner)  # off the record for offline checks
+        else:
+            self.profile = QWebEngineProfile("WxReader", owner)
+            storage = join(Cmm.appStorageAt(), "WebEngine")
+            self.profile.setPersistentStoragePath(join(storage, "profile"))
+            self.profile.setCachePath(join(storage, "cache"))
+            self.profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+        self.destroyed.connect(self.profile.deleteLater)
         page = QWebEnginePage(self.profile, self.web)
         self.web.setPage(page)
         self.channel = QWebChannel(page)
@@ -140,6 +147,9 @@ class WebEngineView(QWidget, ReaderCommands):
         if self._closing:
             return False
         url = self.web.url()
+        if Config.CheckOrigin:
+            origin = QUrl(Config.CheckOrigin)
+            return url.scheme() == origin.scheme() and url.host() == origin.host() and url.port() == origin.port()
         return (url.scheme() == "https" and url.host() == "weread.qq.com" and
                 url.port(-1) in (-1, 443))
 
@@ -179,5 +189,3 @@ class WebEngineView(QWidget, ReaderCommands):
         self._closing = True
         self._scroll_pending = None
         self.web.stop()
-        self.web.page().deleteLater()
-        self.profile.deleteLater()

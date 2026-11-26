@@ -13,6 +13,7 @@ from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
 from ui.view.ReaderCommands import ReaderCommands
+from helper.ReaderResources import catalogue_source
 
 _user32 = ctypes.WinDLL("user32", use_last_error=True)
 _user32.GetClientRect.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.RECT))
@@ -32,7 +33,7 @@ class ClientHandler(object):
     def __init__(self):
         self.is_ready = False
         self.js_inject = Cmm.readFile(ResMap.js_inject)
-        self.js_catalog = Cmm.readFile(ResMap.js_compact_catalog)
+        self.js_catalog = catalogue_source()
 
     # noinspection PyUnusedLocal
     # noinspection PyMethodMayBeStatic

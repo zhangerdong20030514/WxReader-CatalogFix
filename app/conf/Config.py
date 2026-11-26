@@ -13,6 +13,7 @@ class Config:
     AppName = 'WxReader'
     # Set only by the packaged offline self-test, before loading preferences.
     StoragePath = None
+    CheckOrigin = None
 
     # 应用配置文件名称
     AppConfig = 'WxReader.json'
