@@ -8,11 +8,10 @@
 """
 import platform
 from os import makedirs
-from os.path import join
+from os.path import join, isfile
 from traceback import format_exc, print_exc
 
-from PySide6.QtCore import QStandardPaths, QFile, QIODevice, QUrl, QCoreApplication
-from PySide6.QtMultimedia import QSoundEffect
+from PySide6.QtCore import QStandardPaths, QFile, QIODevice, QCoreApplication
 
 from conf.Config import Config
 from conf.Sound import WindowsSounds
@@ -103,11 +102,13 @@ class Cmm:
     def playSound(sound_type: WindowsSounds):
         """播放音乐"""
         if Cmm.isWindows():
+            import winsound
             sound_path = Config.MediaAt.format(sound_type.value)
-            effect = QSoundEffect(Cmm.app())
-            effect.setSource(QUrl.fromLocalFile(sound_path))
-            effect.setVolume(1.0)
-            effect.play()
+            if isfile(sound_path):
+                try:
+                    winsound.PlaySound(sound_path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+                except RuntimeError:
+                    pass  # An unavailable audio device should not interrupt reading.
 
     @staticmethod
     def playBeep():

@@ -15,10 +15,10 @@ from ui.model.CefModel import CefModel
 class ClientHandler(object):
     """CEF浏览器事件监听"""
 
-    def __init__(self, target: QWidget):
-        self.cef_widget = target
+    def __init__(self):
         self.is_ready = False
         self.js_inject = Cmm.readFile(ResMap.js_inject)
+        self.js_catalog = Cmm.readFile(ResMap.js_compact_catalog)
 
     # noinspection PyUnusedLocal
     # noinspection PyMethodMayBeStatic
@@ -32,6 +32,8 @@ class ClientHandler(object):
     # noinspection PyMethodMayBeStatic
     def OnAddressChange(self, browser, frame, url):
         """页面URL切换事件"""
+        if not frame.IsMain():
+            return
         # print('=> DisplayHandler:OnAddressChange()')
         # print("     url: ", url)
         gSignals.cef_update_state.emit()
@@ -40,19 +42,24 @@ class ClientHandler(object):
     # noinspection PyMethodMayBeStatic
     def OnLoadStart(self, browser, frame):
         """页面加载开始事件"""
+        if not frame.IsMain():
+            return
         self.is_ready = False
         # print('=> LoadHandler::OnLoadStart()')
         # print("     url: ", browser.GetUrl())
-        browser.GetMainFrame().ExecuteJavascript(self.js_inject)
         gSignals.cef_load_start.emit()
 
     # noinspection PyUnusedLocal
     # noinspection PyMethodMayBeStatic
     def OnLoadEnd(self, browser, frame, http_code):
         """页面加载结束事件"""
+        if not frame.IsMain():
+            return
         # print("=> LoadHandler::OnLoadEnd()")
         # print("     http code: ", http_code)
-        if 200 <= http_code < 300:
+        if 200 <= http_code < 300 or http_code == 304:
+            frame.ExecuteJavascript(self.js_catalog)
+            frame.ExecuteJavascript(self.js_inject)
             gSignals.cef_load_finished.emit()
             self.is_ready = True
         else:
@@ -62,6 +69,8 @@ class ClientHandler(object):
     # noinspection PyMethodMayBeStatic
     def OnLoadError(self, browser, frame, error_code, error_text_out, failed_url):
         """页面加载失败事件"""
+        if not frame.IsMain():
+            return
         self.is_ready = False
         reason = "".join(error_text_out)
         reason = I18n.text(LanguageKeys.debug_network_error).format(error_code, reason)
@@ -110,7 +119,7 @@ class CefView(QWidget):
         if url == "chrome-error://chromewebdata/":
             # fix [issue#19](https://github.com/DoooReyn/WxReader/issues/19)
             url = CefModel.HOME_PAGE
-        self.handler = ClientHandler(self)
+        self.handler = ClientHandler()
         self.browser = cef.CreateBrowserSync(window_info, url=url)
         self.browser.SetClientHandler(self.handler)
 

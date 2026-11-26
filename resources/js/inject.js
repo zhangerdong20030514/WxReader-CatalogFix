@@ -1,3 +1,7 @@
+(function () {
+"use strict";
+if (window.__wxReaderPageInstalled) return;
+
 // --------------------------- 基础支持 ---------------------------
 
 /**
@@ -151,57 +155,22 @@ const Cache = {
  * 监听选中状态
  */
 function watchSelection() {
-    const MutationObserver = window['MutationObserver'] || window['WebKitMutationObserver'] || window['MozMutationObserver']
-
-    const observer = new MutationObserver(function (mutations) {
-        mutations.forEach(function (mutation) {
-            if (mutation.type === 'attributes') {
-                Cache.HasSelection = mutation.target.style.display ? false : true;
-                updateState(`选中状态改变 ${Cache.HasSelection}`);
-            }
-        });
+    document.addEventListener('selectionchange', function () {
+        const selection = window.getSelection();
+        Cache.HasSelection = Boolean(selection && !selection.isCollapsed);
     });
+}
 
-    const listen = (e) => {
-        e && observer.observe(e, {
-            attributes: true,
-            // attributeFilter: ['style'],
-            childList: true
-        });
-    }
-
-    /**
-     * 选中监听
-     */
-    function watch() {
-        document.addEventListener('selectionchange', function () {
-            let selection = window.getSelection()
-            Cache.HasSelection = selection && selection.toString() !== '';
-        })
-        const element_toolbar = document.querySelector('.reader_toolbar_container');
-        listen(element_toolbar);
-    }
-
-    // reader_toolbar_container 在加载后并未创建，因此先要监听他的父节点
-    const element_container = document.querySelector('.renderTargetContainer');
-    const observer_container = new MutationObserver(function (mutations) {
-        mutations.forEach(function (mutation) {
-            for (const node of mutation.addedNodes) {
-                if (node.className === 'reader_toolbar_container') {
-                    watch();
-                    break;
-                }
-            }
-        })
-    });
-    observer_container.observe(element_container, {
-        childList: true,
-    });
-
-    const element_catalog = document.querySelector('.readerCatalog');
-    const element_note = document.querySelector('.readerNotePanel');
-    listen(element_catalog);
-    listen(element_note);
+// Live collections follow replaced panels without retaining any old toolbars.
+const panels = ['reader_toolbar_container', 'readerCatalog', 'readerNotePanel']
+    .map(name => document.getElementsByClassName(name));
+function interactionOpen() {
+    if (Cache.HasSelection || document.getElementById('wxreader-large-catalog')) return true;
+    return panels.some(group => Array.prototype.some.call(group, panel => {
+        const bounds = panel.getBoundingClientRect();
+        return bounds.width > 0 && bounds.height > 0 && bounds.bottom > 0 && bounds.top < innerHeight &&
+            bounds.right > 0 && bounds.left < innerWidth && getComputedStyle(panel).visibility !== 'hidden';
+    }));
 }
 
 // --------------------------- 自动滚动 ---------------------------
@@ -224,11 +193,11 @@ function isScrollToEnd() {
  * 滚动监听
  */
 function watchScroll() {
-    document.onscroll = function () {
-        if (isScrollToEnd()) {
+    document.addEventListener('scroll', function () {
+        if (!interactionOpen() && isScrollToEnd()) {
             sendAction(Action.ScrollToEnd);
         }
-    };
+    });
 }
 
 /**
@@ -272,7 +241,7 @@ function doScroll(offset_y = 0) {
         return;
     }
 
-    if (Cache.HasSelection) {
+    if (interactionOpen()) {
         updateState("暂停");
         return;
     }
@@ -287,7 +256,8 @@ function doScroll(offset_y = 0) {
     updateState(`自动阅读中...`);
 }
 
-window.onload = function () {
-    watchScroll();
-    watchSelection();
-}
+Object.assign(window, { changeTheme, exportNotes, nextChapter, doScroll });
+watchScroll();
+watchSelection();
+Object.defineProperty(window, '__wxReaderPageInstalled', {value: true});
+})();

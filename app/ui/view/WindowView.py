@@ -162,7 +162,8 @@ class WindowView(QMainWindow):
 
     def refreshStatusTip(self, tip: str):
         """刷新状态栏提示"""
-        self.view.ui_lab_status.setText(tip)
+        if self.view.ui_lab_status.text() != tip:
+            self.view.ui_lab_status.setText(tip)
 
     def onBookFinished(self):
         """全书完"""

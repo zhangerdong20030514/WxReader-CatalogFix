@@ -27,4 +27,5 @@ class ResMap:
     img_avatar = ":img/avatar"
     img_wx_qrcode = ":img/wx_qrcode"
     js_inject = ":js/inject"
+    js_compact_catalog = ":js/compact_catalog"
     theme_default = ":theme/default"
