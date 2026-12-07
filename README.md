@@ -1,6 +1,8 @@
-# WxReader CatalogFix
+# WxReader CatalogFix · 微信读书自动阅读器
 
-微信读书桌面阅读器，保留自动阅读和长目录快捷操作。这个版本基于 [DoooReyn/WxReader v2.0.2](https://github.com/DoooReyn/WxReader)，改进了长目录的滚动、排序和章节跳转，也修复了反复选中文字和播放提示音时的对象累积。
+WxReader CatalogFix支持Windows、macOS和Linux。登录微信读书（WeRead），从书架打开一本书，点工具栏的「自动」即可按设定速度滚动正文，读到章末会自动翻到下一章。
+
+这个版本基于DoooReyn的WxReader v2.0.2。针对《二十四史》这类有数千个章节的长书，改进了目录滚动、正倒序切换和开篇定位，也修复了反复选中文字和播放提示音时的对象累积。[原始仓库](https://github.com/DoooReyn/WxReader)
 
 **[下载桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.2)** · [之前的 Windows x64 版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.1)
 
@@ -21,6 +23,10 @@ Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Si
 3. 需要用电脑做别的事时，直接最小化阅读器就行。读完整本书时，阅读器会提示并尝试显示主窗口。
 
 **长书推荐**　想挂机自动阅读，可以选一本篇幅长的书，省去经常换书的麻烦。推荐尹小林校注的《二十四史：完本精校大全集》，从《史记》一路读到《明史》。[在微信读书打开《二十四史》](https://weread.qq.com/web/reader/1d4328e072a6d3131d4e066)
+
+### 用“微信阅读自动阅读”工具刷时长，需要让窗口一直显示在前台吗？
+
+可以最小化窗口，电脑保持唤醒即可。退出阅读器或让电脑休眠会中断自动阅读。实际计入的阅读时长，请在手机微信读书App里用同一账号查看。
 
 ## 长目录怎么用
 
