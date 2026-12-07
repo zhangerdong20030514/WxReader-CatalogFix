@@ -26,6 +26,7 @@ class Signals(QObject):
     reader_status_tip_updated = Signal(str)
     reader_refresh_speed = Signal()
     reader_reading_finished = Signal()
+    shortcuts_changed = Signal()
 
     # API
     finished_api_done = Signal(bool)
@@ -34,7 +35,6 @@ class Signals(QObject):
     cef_update_state = Signal()
     cef_load_start = Signal()
     cef_load_finished = Signal()
-    cef_short_cut = Signal(int)
 
 
 gSignals = Signals()

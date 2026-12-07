@@ -7,13 +7,13 @@
 @Desc    : 选项视图
 """
 from qt_compat import Qt
-from qt_compat import QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, QSpinBox
+from qt_compat import QComboBox, QDialog, QGridLayout, QLabel, QLineEdit, QPushButton, QSpinBox
 
 from conf.Lang import LanguageKeys
 from conf.Views import Views
 from helper.I18n import I18n
 from helper.NetHelper import NetHelper
-from helper.Preferences import UserKey, gPreferences
+from helper.Preferences import ShortcutMode, UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.view.ViewDelegate import ViewDelegate
 
@@ -40,6 +40,12 @@ class _View(ViewDelegate):
         self.ui_btn_call = QPushButton(I18n.text(LanguageKeys.options_api_test))
         self.ui_edit_call.setFixedHeight(32)
         self.ui_lab_tip = QLabel('')
+        shortcut_label = QLabel(I18n.text(LanguageKeys.options_shortcuts))
+        self.ui_shortcuts = QComboBox()
+        self.ui_shortcuts.addItem(I18n.text(LanguageKeys.shortcuts_except_f1), ShortcutMode.ExceptF1)
+        self.ui_shortcuts.addItem(I18n.text(LanguageKeys.shortcuts_off), ShortcutMode.Off)
+        self.ui_shortcuts.addItem(I18n.text(LanguageKeys.shortcuts_all), ShortcutMode.All)
+        shortcut_label.setBuddy(self.ui_shortcuts)
 
         self.ui_layout = QGridLayout()
         self.ui_layout.setAlignment(Qt.AlignTop)
@@ -51,6 +57,8 @@ class _View(ViewDelegate):
         self.ui_layout.addWidget(self.ui_edit_call, 1, 1, 1, 4)
         self.ui_layout.addWidget(self.ui_btn_call, 1, 5, 1, 1)
         self.ui_layout.addWidget(self.ui_lab_tip, 2, 1, 1, 6)
+        self.ui_layout.addWidget(shortcut_label, 3, 0)
+        self.ui_layout.addWidget(self.ui_shortcuts, 3, 1, 1, 3)
         self.ui_layout.setColumnStretch(4, 1)
         self.view.setLayout(self.ui_layout)
 
@@ -63,7 +71,7 @@ class OptionsView(QDialog):
 
         self.view = _View(self, Views.Profile, UserKey.Profile.WinRect)
         self.setWindowTitle(I18n.text(LanguageKeys.toolbar_profile))
-        self.setFixedHeight(110)
+        self.setFixedHeight(self.sizeHint().height())
         self.setModal(True)
         self.setupPreferences()
         self.setupSignals()
@@ -76,15 +84,22 @@ class OptionsView(QDialog):
         self.view.ui_spin_speed.valueChanged.connect(self.onSpeedChanged)
         # noinspection PyUnresolvedReferences
         self.view.ui_spin_step.valueChanged.connect(self.onStepChanged)
+        self.view.ui_shortcuts.currentIndexChanged.connect(self.onShortcutsChanged)
         gSignals.finished_api_done.connect(self.onFetchApiResult)
 
     def setupPreferences(self):
         """初始化用户存储数据"""
         self.view.ui_spin_speed.setValue(gPreferences.get(UserKey.Reader.Speed))
         self.view.ui_spin_step.setValue(gPreferences.get(UserKey.Reader.Step))
+        index = self.view.ui_shortcuts.findData(gPreferences.get(UserKey.General.Shortcuts))
+        self.view.ui_shortcuts.setCurrentIndex(max(0, index))
         url = gPreferences.get(UserKey.Profile.NoticeUrl)
         if len(url) > 0:
             self.view.ui_edit_call.setText(url)
+
+    def onShortcutsChanged(self, index: int):
+        gPreferences.set(UserKey.General.Shortcuts, self.view.ui_shortcuts.itemData(index))
+        gSignals.shortcuts_changed.emit()
 
     def onFetchApiResult(self, result):
         """设置 GET API 返回结果"""

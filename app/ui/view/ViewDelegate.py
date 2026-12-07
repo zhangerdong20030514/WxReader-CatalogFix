@@ -92,8 +92,6 @@ class ViewDelegate(object):
         act = QAction(name, host)
         if info.icon:
             act.setIcon(GUI.icon(info.icon))
-        if info.shortcut:
-            act.setShortcut(info.shortcut)
         if info.trigger and hasattr(self.view, info.trigger):
             # noinspection PyUnresolvedReferences
             act.triggered.connect(lambda *args, t=self.view, g=info.trigger: getattr(t, g)())

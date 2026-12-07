@@ -13,6 +13,12 @@ from os.path import exists
 from helper.Cmm import Cmm
 
 
+class ShortcutMode:
+    ExceptF1 = 'except_f1'
+    Off = 'off'
+    All = 'all'
+
+
 class UserKey:
     """用户配置存储项"""
 
@@ -20,6 +26,7 @@ class UserKey:
         Lang = 'general.i18n_lang'
         WinRect = 'general.win_rect'
         Exception = 'general.exception_panel'
+        Shortcuts = 'general.shortcuts'
 
     class Reader:
         Scrollable = 'reader.scrollable'
@@ -55,6 +62,7 @@ default_user_data = {
     UserKey.Reader.Scrollable: False,
     UserKey.Reader.Pinned: True,
     UserKey.Reader.LatestUrl: 'https://weread.qq.com/',
+    UserKey.General.Shortcuts: ShortcutMode.ExceptF1,
     UserKey.General.Lang: 'CN',
     UserKey.General.WinRect: [640, 480, 640, 480],
     UserKey.Profile.WinRect: [640, 480, 640, 480],
@@ -95,7 +103,7 @@ class Preferences:
 
     def _saveDefault(self):
         """保存默认数据"""
-        self._data = default_user_data
+        self._data = default_user_data.copy()
         self.save()
 
     def _sync(self):

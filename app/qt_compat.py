@@ -30,6 +30,7 @@ QPixmap = QtGui.QPixmap
 QTextBlockFormat = QtGui.QTextBlockFormat
 QTextOption = QtGui.QTextOption
 QApplication = QtWidgets.QApplication
+QComboBox = QtWidgets.QComboBox
 QDialog = QtWidgets.QDialog
 QFileDialog = QtWidgets.QFileDialog
 QGridLayout = QtWidgets.QGridLayout
