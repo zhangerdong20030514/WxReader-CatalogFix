@@ -29,6 +29,7 @@ class LanguageKeys:
     toolbar_speed_dw = "toolbar_speed_dw"
     toolbar_sponsor = "toolbar_sponsor"
     toolbar_pinned = "toolbar_pinned"
+    toolbar_show = "toolbar_show"
     tooltip_help = "tooltip_help"
     tooltip_refresh = "tooltip_refresh"
     tooltip_about = "tooltip_about"
@@ -67,6 +68,10 @@ class LanguageKeys:
     tips_notice = "tips_notice"
     tips_reading_finished = "tips_reading_finished"
     options_speed = "options_speed"
+    options_shortcuts = "options_shortcuts"
+    shortcuts_except_f1 = "shortcuts_except_f1"
+    shortcuts_off = "shortcuts_off"
+    shortcuts_all = "shortcuts_all"
     options_tooltip_speed = "options_tooltip_speed"
     options_step = "options_step"
     options_tooltip_step = "options_tooltip_step"
@@ -98,21 +103,22 @@ class _Languages:
         "toolbar_speed_dw": "减速",
         "toolbar_sponsor": "赞助",
         "toolbar_pinned": "收起",
+        "toolbar_show": "显示工具栏",
 
-        "tooltip_help": "查看帮助    F1",
-        "tooltip_about": "关于软件    F2",
-        "tooltip_sponsor": "赞助一下，支持作者    F3",
-        "tooltip_back_home": "回到首页    F4",
-        "tooltip_refresh": "刷新页面    F5",
-        "tooltip_pinned": "收起工具栏    F6",
-        "tooltip_export": "导出阅读笔记    F8",
-        "tooltip_theme": "切换主题 (暂不可用) F9",
-        "tooltip_auto": "切换自动阅读    F10",
-        "tooltip_fullscreen": "切换全屏    F11",
-        "tooltip_profile": "更多选项    F12",
-        "tooltip_quit": "退出阅读    Alt+Q",
-        "tooltip_speed_up": "加速    +",
-        "tooltip_speed_dw": "减速    -",
+        "tooltip_help": "查看帮助",
+        "tooltip_about": "关于软件",
+        "tooltip_sponsor": "赞助一下，支持作者",
+        "tooltip_back_home": "回到首页",
+        "tooltip_refresh": "刷新页面",
+        "tooltip_pinned": "收起工具栏",
+        "tooltip_export": "导出阅读笔记",
+        "tooltip_theme": "切换主题 (暂不可用)",
+        "tooltip_auto": "切换自动阅读",
+        "tooltip_fullscreen": "切换全屏",
+        "tooltip_profile": "更多选项",
+        "tooltip_quit": "退出阅读",
+        "tooltip_speed_up": "加速",
+        "tooltip_speed_dw": "减速",
 
         # notice
         "notice_btn_ok": "好哒！",
@@ -146,6 +152,10 @@ class _Languages:
 
         # options
         "options_speed": "滚动速度",
+        "options_shortcuts": "阅读器快捷键",
+        "shortcuts_except_f1": "启用，F1除外",
+        "shortcuts_off": "全部关闭",
+        "shortcuts_all": "全部启用（含F1帮助）",
         "options_tooltip_speed": "直接修改阅读速度 (1-100)",
         "options_step": "调节步幅",
         "options_tooltip_step": "调整速度增量 (1-10)",

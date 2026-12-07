@@ -35,9 +35,19 @@
             genuine.click();
             result.picked=window.qaChoices[window.qaChoices.length-1];
             result.cleanup=await cleanup() && shown().length===0 && !list.hasAttribute("data-wxr-catalog");
-            open();await wait(85);ctrl("native");
+            open();await wait(85);ctrl("native");await wait(100);
             result.fallback=!list.hasAttribute("data-wxr-catalog") && catalog.style.display==="block";
-            click("#normalClose");
+            click("#normalClose");await wait(40);
+            // Reopen without the usual button and scroll before the observer runs.
+            function topRow(){
+                var b=area.getBoundingClientRect();
+                return document.elementFromPoint(b.left+b.width/2,b.top+1).closest(".readerCatalog_list_item");
+            }
+            catalog.style.display="block";area.scrollTop=21000;
+            var nativeAnchor=topRow();
+            await wait(140);
+            result.open_panel_preserved=!!nativeAnchor && shown().length>0 && topRow()===nativeAnchor;
+            click("#normalClose");await cleanup();
         } else click("#normalClose");
         return result;
     };

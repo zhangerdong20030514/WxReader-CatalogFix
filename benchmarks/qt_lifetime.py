@@ -35,9 +35,12 @@ for _ in range(40):
     h.OnLoadStart(b,sub);h.OnLoadEnd(b,sub,200)
 child_injections=main.count
 assert child_injections==(0 if base=="fixed" else 40),child_injections
-h.OnLoadStart(b,main);h.OnLoadEnd(b,main,200)
+h.OnLoadStart(b,main)
 if base=="fixed":
-    assert main.count==2 and h.is_ready
+    assert main.count==1 and not h.is_ready
+h.OnLoadEnd(b,main,200)
+if base=="fixed":
+    assert main.count==3 and h.is_ready
     for attr,filename in [('js_inject','inject.js'),('js_compact_catalog','compact_catalog.js')]:
         # Git may check out LF resources as CRLF on Windows; compare the source text.
         embedded = Cmm.readFile(getattr(ResMap,attr)).replace("\r\n", "\n")

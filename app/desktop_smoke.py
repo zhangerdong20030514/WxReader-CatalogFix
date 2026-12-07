@@ -15,54 +15,102 @@ from conf.Config import Config
 
 FIXTURE_PATH = "/web/reader/wxreader-offline-port-test"
 HTML = """<!doctype html><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>body{margin:0}.readerCatalog{display:none;width:420px;height:580px}.readerCatalog_list_scroll_area{height:440px;overflow:auto}li{height:44px}</style>
 <button class="readerControls_item catalog" title="目录">目录</button><div class="readerCatalog">
-<span class="readerCatalog_scroller"></span><section class="readerCatalog_list_scroll_area"><ul class="readerCatalog_list"></ul></section></div>
+<div class="readerCatalog_actions"></div><section class="readerCatalog_list_scroll_area"><ul class="readerCatalog_list"></ul></section></div>
+<!-- held resource -->
 <script>
 const panel=document.querySelector('.readerCatalog'), list=panel.querySelector('ul');
 let html='';for(let i=0;i<3338;i++){
  const name=i===0?'扉页':i===1?'史记':i===2?'卷一·五帝本纪第一':'测试章节 '+i;
  html+='<li class="readerCatalog_list_item'+(i===3337?' readerCatalog_list_item_selected':'')+'"><div class="readerCatalog_list_item_inner readerCatalog_list_item_level_'+(i<2?1:2)+'"><div class="readerCatalog_list_item_info"><div class="readerCatalog_list_item_title"><span class="readerCatalog_list_item_title_text">'+name+'</span></div></div></div></li>';
-}list.innerHTML=html;
-document.querySelector('.catalog').onclick=()=>{panel.style.display='block';};
+}
+const opener=document.querySelector('.catalog');
+opener.onclick=()=>{
+ panel.style.display='block';
+ if(!list.children.length) setTimeout(()=>{
+  list.innerHTML=html;
+  setTimeout(()=>{panel.querySelector('.readerCatalog_actions').innerHTML='<span class="readerCatalog_scroller"></span>';},60);
+ },40);
+};
 list.onclick=e=>{const row=e.target.closest('li');if(row){document.body.setAttribute('data-picked',row.textContent);panel.style.display='none';}};
+const pending=document.getElementById('wx-test-pending');
+if(pending) document.addEventListener('DOMContentLoaded',()=>{
+ opener.click(); // A real user can open the panel before window.load or CEF OnLoadEnd.
+ const deadline=performance.now()+7000;
+ function check(){
+  const count=list.querySelectorAll('[data-wxr-slot]').length;
+  if(!count && performance.now()<deadline){setTimeout(check,30);return;}
+  pending.dataset.rows=String(count);
+  pending.dataset.state=document.readyState;
+  fetch('/release-pending-resource').catch(()=>{});
+ }
+ check();
+});
 </script>"""
 
 PROBE = """(async function(){
  if(!window.__wxReaderPageInstalled || !window.__wxReaderLargeCatalog ||
     typeof window.updateState!=='function'||window.__wxSmokeStarted)return;
+ const pending=document.getElementById('wx-test-pending');
+ if(pending && !pending.hasAttribute('data-rows'))return;
  window.__wxSmokeStarted=true;
  const delay=ms=>new Promise(r=>setTimeout(r,ms));
  try {
     const click=sel=>{const el=document.querySelector(sel);if(!el)throw Error('Missing '+sel);el.click();};
     const list=document.querySelector('.readerCatalog_list');
-    click('.catalog');await delay(200);
+    if(pending){
+        const earlyRows=Number(pending.dataset.rows);
+        if(!(earlyRows>0 && earlyRows<35) || pending.dataset.state!=='interactive')
+            throw Error('Long catalogue was not active before the pending resource finished');
+    } else {
+        click('.catalog');await delay(200);
+    }
     click('[data-wxr=sort]');await delay(80);
     const reversed=list.querySelector('[data-wxr-slot="0"]')===list.lastElementChild;
     const rendered=list.querySelectorAll('[data-wxr-slot]').length;
+    const area=list.parentElement;
+    for(let i=0;i<60 && !document.querySelector('[data-wxr-jump]');i++)await delay(20);
+    click('[data-wxr-jump]');
+    const reachedEnd=area.scrollHeight-area.scrollTop-area.clientHeight<=1;
+    click('[data-wxr-jump]');
+    if(!reachedEnd || area.scrollTop!==0)throw Error('Late native scroll arrow did not reach both ends');
     click('[data-wxr=first]');click('[data-wxr-opening] .readerCatalog_list_item_title_text');
     await delay(400);
     const chapter=document.body.getAttribute('data-picked');
     const cleanup=!document.getElementById('wxreader-large-catalog');
     const ok=list.children.length===3338 && reversed && rendered>0 && rendered<35 && chapter==='卷一·五帝本纪第一' && cleanup;
-    window.updateState('WX_PORT:'+JSON.stringify({ok:ok,rows:list.children.length,painted:rendered,reverse:reversed,picked:chapter,clean:cleanup,user_agent:navigator.userAgent}));
+    window.updateState('WX_PORT:'+JSON.stringify({ok:ok,rows:list.children.length,painted:rendered,
+      before_load:pending?Number(pending.dataset.rows):null,reverse:reversed,picked:chapter,clean:cleanup,user_agent:navigator.userAgent}));
  }catch(e){window.updateState('WX_PORT:'+JSON.stringify({ok:false,error:String(e)}));}
 })()"""
 
 
 @contextmanager
-def serve_fixture():
+def serve_fixture(hold_load=False):
     # An actual successful top-level navigation works consistently on every
     # Chromium backend, including on a read-only mounted macOS disk image.
+    release = threading.Event()
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path != FIXTURE_PATH:
+            if self.path == FIXTURE_PATH:
+                page = HTML
+                if hold_load:
+                    page = page.replace('<!-- held resource -->', '<img hidden id="wx-test-pending" src="/pending.svg">')
+                body, mime = page.encode("utf8"), "text/html; charset=utf-8"
+            elif self.path == "/pending.svg" and hold_load:
+                release.wait(15)
+                body, mime = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', "image/svg+xml"
+            elif self.path == "/release-pending-resource" and hold_load:
+                release.set()
+                body, mime = b"", "text/plain"
+            else:
                 self.send_error(404)
                 return
-            body = HTML.encode("utf8")
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", mime)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -77,6 +125,7 @@ def serve_fixture():
         try:
             yield "http://127.0.0.1:" + str(server.server_port)
         finally:
+            release.set()
             server.shutdown()
             thread.join(timeout=3)
 

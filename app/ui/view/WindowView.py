@@ -15,7 +15,7 @@ from qt_compat import (
     QMenu,
     QStatusBar,
     QSystemTrayIcon,
-    QToolBar, QApplication, QLineEdit
+    QToolBar, QApplication, QLineEdit, QPushButton
 )
 
 from conf.Lang import LanguageKeys
@@ -26,7 +26,7 @@ from helper.Cmm import Cmm
 from helper.GUI import GUI
 from helper.I18n import I18n
 from helper.NetHelper import NetHelper
-from helper.Preferences import UserKey, gPreferences
+from helper.Preferences import ShortcutMode, UserKey, gPreferences
 from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
 if USE_CEF:
@@ -55,34 +55,22 @@ class _View(ViewDelegate):
         self.ui_tool_bar.setAllowedAreas(Qt.ToolBarArea.TopToolBarArea)
         self.ui_tool_bar.setContextMenuPolicy(Qt.PreventContextMenu)
         self.ui_tool_bar.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
-        self.ui_act_help = self.addActionBy(MainToolbar.ActionHelp, self.ui_tool_bar)
-        self.ui_act_about = self.addActionBy(MainToolbar.ActionAbout, self.ui_tool_bar)
-        self.ui_act_sponsor = self.addActionBy(MainToolbar.ActionSponsor, self.ui_tool_bar)
-        self.ui_act_back_home = self.addActionBy(MainToolbar.ActionBackHome, self.ui_tool_bar)
-        self.ui_act_refresh = self.addActionBy(MainToolbar.ActionRefresh, self.ui_tool_bar)
-        self.ui_act_pinned = self.addActionBy(MainToolbar.ActionPinned, self.ui_tool_bar)
-        self.ui_act_export = self.addActionBy(MainToolbar.ActionExport, self.ui_tool_bar)
-        self.ui_act_theme = self.addActionBy(MainToolbar.ActionTheme, self.ui_tool_bar)
-        self.ui_act_auto = self.addActionBy(MainToolbar.ActionAuto, self.ui_tool_bar)
-        self.ui_act_screen = self.addActionBy(MainToolbar.ActionFullscreen, self.ui_tool_bar)
-        self.ui_act_profile = self.addActionBy(MainToolbar.ActionProfile, self.ui_tool_bar)
-        self.ui_act_speed_dw = self.addActionBy(MainToolbar.ActionSpeedDw, self.ui_tool_bar)
-        self.ui_act_speed_up = self.addActionBy(MainToolbar.ActionSpeedUp, self.ui_tool_bar)
-        self.ui_act_quit = self.addActionBy(MainToolbar.ActionQuit, self.ui_tool_bar)
-        self.ui_act_back_home.setToolTip(I18n.text(LanguageKeys.tooltip_back_home))
-        self.ui_act_refresh.setToolTip(I18n.text(LanguageKeys.tooltip_refresh))
-        self.ui_act_auto.setToolTip(I18n.text(LanguageKeys.tooltip_auto))
-        self.ui_act_speed_dw.setToolTip(I18n.text(LanguageKeys.tooltip_speed_dw))
-        self.ui_act_speed_up.setToolTip(I18n.text(LanguageKeys.tooltip_speed_up))
-        self.ui_act_theme.setToolTip(I18n.text(LanguageKeys.tooltip_theme))
-        self.ui_act_export.setToolTip(I18n.text(LanguageKeys.tooltip_export))
-        self.ui_act_screen.setToolTip(I18n.text(LanguageKeys.tooltip_fullscreen))
-        self.ui_act_profile.setToolTip(I18n.text(LanguageKeys.tooltip_profile))
-        self.ui_act_about.setToolTip(I18n.text(LanguageKeys.tooltip_about))
-        self.ui_act_help.setToolTip(I18n.text(LanguageKeys.tooltip_help))
-        self.ui_act_sponsor.setToolTip(I18n.text(LanguageKeys.tooltip_sponsor))
-        self.ui_act_pinned.setToolTip(I18n.text(LanguageKeys.tooltip_pinned))
-        self.ui_act_quit.setToolTip(I18n.text(LanguageKeys.tooltip_quit))
+        self.toolbar_bindings = {}
+        self.ui_act_help = self.addToolbarAction(MainToolbar.ActionHelp)
+        self.ui_act_about = self.addToolbarAction(MainToolbar.ActionAbout)
+        self.ui_act_sponsor = self.addToolbarAction(MainToolbar.ActionSponsor)
+        self.ui_act_back_home = self.addToolbarAction(MainToolbar.ActionBackHome)
+        self.ui_act_refresh = self.addToolbarAction(MainToolbar.ActionRefresh)
+        self.ui_act_pinned = self.addToolbarAction(MainToolbar.ActionPinned)
+        self.ui_act_export = self.addToolbarAction(MainToolbar.ActionExport)
+        self.ui_act_theme = self.addToolbarAction(MainToolbar.ActionTheme)
+        self.ui_act_auto = self.addToolbarAction(MainToolbar.ActionAuto)
+        self.ui_act_screen = self.addToolbarAction(MainToolbar.ActionFullscreen)
+        self.ui_act_profile = self.addToolbarAction(MainToolbar.ActionProfile)
+        self.ui_act_speed_dw = self.addToolbarAction(MainToolbar.ActionSpeedDw)
+        self.ui_act_speed_up = self.addToolbarAction(MainToolbar.ActionSpeedUp)
+        self.ui_act_quit = self.addToolbarAction(MainToolbar.ActionQuit)
+        self.applyShortcutMode()
         self.ui_act_auto.setCheckable(True)
         self.ui_act_theme.setEnabled(False)
 
@@ -95,6 +83,11 @@ class _View(ViewDelegate):
         # 状态栏
         # noinspection PyTypeChecker
         self.ui_status_bar = QStatusBar(self.view)
+        self.ui_show_toolbar = QPushButton(I18n.text(LanguageKeys.toolbar_show))
+        self.ui_show_toolbar.clicked.connect(self.view.onToolbarPinned)
+        self.ui_status_bar.addWidget(self.ui_show_toolbar)
+        self.ui_show_toolbar.setVisible(self.ui_tool_bar.isHidden())
+        self.ui_tool_bar.visibilityChanged.connect(self.ui_show_toolbar.setHidden)
         self.ui_lab_status = QLabel('')
         self.ui_edit_url = QLineEdit('')
         self.ui_edit_url.setReadOnly(True)
@@ -116,6 +109,19 @@ class _View(ViewDelegate):
 
         # Webview
         self.ui_cef = BrowserView(self.view)
+
+    def addToolbarAction(self, info):
+        action = self.addActionBy(info, self.ui_tool_bar)
+        self.view.addAction(action)
+        self.toolbar_bindings[info.shortcut] = (action, I18n.text(info.tooltip))
+        return action
+
+    def applyShortcutMode(self):
+        mode = gPreferences.get(UserKey.General.Shortcuts)
+        for sequence, (action, tooltip) in self.toolbar_bindings.items():
+            enabled = mode != ShortcutMode.Off and (sequence != 'F1' or mode == ShortcutMode.All)
+            action.setShortcut(sequence if enabled else '')
+            action.setToolTip('{}    {}'.format(tooltip, sequence) if enabled else tooltip)
 
 
 class WindowView(QMainWindow):
@@ -159,7 +165,7 @@ class WindowView(QMainWindow):
         gSignals.cef_load_start.connect(self.onLoadPage)
         gSignals.cef_update_state.connect(self.onLoadPage)
         gSignals.cef_load_finished.connect(self.onLoadPage)
-        gSignals.cef_short_cut.connect(self.onShortcutActivated)
+        gSignals.shortcuts_changed.connect(self.view.applyShortcutMode)
         gSignals.reader_refresh_speed.connect(self.refreshSpeed)
         gSignals.reader_status_tip_updated.connect(self.refreshStatusTip)
         gSignals.reader_reading_finished.connect(self.onBookFinished)
@@ -178,49 +184,23 @@ class WindowView(QMainWindow):
         Cmm.playBeep()
         NetHelper.httpGet(gPreferences.get(UserKey.Profile.NoticeUrl))
 
-    def onShortcutActivated(self, shortcut: int):
-        """
-        快捷键响应
-        - 因为 Cef 会吞噬 Qt 事件，所以触发不了快捷键
-        - 所以，在 Cef 层监听快捷键再发送给 Qt 去执行
-        """
-        if shortcut == CefModel.ShortCut.Quit:
-            self.onToolbarQuit()
-        elif shortcut == CefModel.ShortCut.Reload:
-            self.onToolbarReload()
-        elif shortcut == CefModel.ShortCut.About:
-            self.onToolbarAbout()
-        elif shortcut == CefModel.ShortCut.Help:
-            self.onToolbarHelp()
-        elif shortcut == CefModel.ShortCut.Sponsor:
-            self.onToolbarSponsor()
-        elif shortcut == CefModel.ShortCut.Options:
-            self.onToolbarProfile()
-        elif shortcut == CefModel.ShortCut.SpeedUp:
-            self.onToolbarSpeedUp()
-        elif shortcut == CefModel.ShortCut.SpeedDown:
-            self.onToolbarSpeedDown()
-        elif shortcut == CefModel.ShortCut.Theme:
-            self.onToolbarTheme()
-        elif shortcut == CefModel.ShortCut.Export:
-            self.onToolbarExport()
-        elif shortcut == CefModel.ShortCut.Home:
-            self.onToolbarBackHome()
-        elif shortcut == CefModel.ShortCut.Fullscreen:
-            self.onToolbarFullscreen()
-        elif shortcut == CefModel.ShortCut.Auto:
-            checked = self.view.ui_act_auto.isChecked()
-            self.view.ui_act_auto.setChecked(not checked)
-            self.onToolbarSetAuto()
-        elif shortcut == CefModel.ShortCut.Pinned:
-            self.onToolbarPinned()
-        else:
-            print(f'未知的快捷键: {shortcut}')
+    def actionForShortcut(self, sequence: str):
+        """Look up the active Qt action for an embedded browser key."""
+        binding = self.view.toolbar_bindings.get(sequence)
+        if not binding or not self.isActiveWindow() or self.isMinimized() or QApplication.activeModalWidget():
+            return None
+        action, _ = binding
+        return action if action.isEnabled() and not action.shortcut().isEmpty() else None
 
     def refreshSpeed(self):
         """刷新状态栏阅读速度"""
         speed = gPreferences.get(UserKey.Reader.Speed)
         self.view.ui_lab_speed.setText(I18n.text(LanguageKeys.tips_speed).format(speed))
+
+    def nativeEvent(self, event_type, message):
+        if USE_CEF and hasattr(self, 'view') and self.view.ui_cef.consumeF10Menu(message):
+            return True, 0
+        return super().nativeEvent(event_type, message)
 
     def onLoadPage(self):
         """更新页面网址"""

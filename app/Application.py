@@ -77,7 +77,7 @@ def main():
     if "--smoke-test" not in sys.argv:
         return run()
     from desktop_smoke import serve_fixture
-    with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp, serve_fixture() as origin:
+    with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp, serve_fixture(hold_load=True) as origin:
         Config.StoragePath = temp
         Config.CheckOrigin = origin
         return run(check=True)

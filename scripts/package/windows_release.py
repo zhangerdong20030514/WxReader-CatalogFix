@@ -26,7 +26,8 @@ def publishable(runtime, arch, out):
         assemble(runtime, app, arch)
         (app / "使用说明.txt").write_text(
             "WxReader CatalogFix Windows " + arch + "\n\n"
-            "完整解压文件夹后运行 WxReader.exe。打开书后按 F10 开始或暂停自动阅读。\n"
+            "完整解压文件夹后运行 WxReader.exe。打开书后点「自动」开始或暂停阅读，默认也可按F10。\n"
+            "默认保留F1给其他应用，可在「选项 → 阅读器快捷键」关闭或恢复快捷键。\n"
             "在长目录中点“定位开篇”，再点高亮的章节名。\n"
             "https://github.com/zhangerdong20030514/WxReader-CatalogFix\n", encoding="utf-8-sig")
         archive = out / (product + ".zip")
