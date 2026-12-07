@@ -19,7 +19,7 @@ def sha(path):
 
 def publishable(runtime, arch, out):
     out.mkdir(parents=True, exist_ok=True)
-    product = "WxReader-CatalogFix-2.0.2.2-Windows-" + arch
+    product = "WxReader-CatalogFix-2.0.2.3-Windows-" + arch
     with tempfile.TemporaryDirectory(prefix="wxreader-win-") as temporary:
         folder = Path(temporary)
         app = folder / "WxReader"
@@ -47,8 +47,9 @@ def publishable(runtime, arch, out):
         env = dict(os.environ, WXREADER_SMOKE_REPORT=str(smoke_report))
         subprocess.run([str(packaged / "WxReader.exe"), "--smoke-test"], env=env, check=True, timeout=100)
         report = json.loads(smoke_report.read_text(encoding="utf8"))
-        if not (report["ok"] and report["pointer_bits"] == {"x86":32, "x64":64}[arch] and report["backend"] == "CEF"):
-            raise RuntimeError("Wrong backend or architecture in the extracted build")
+        if not (report["ok"] and 0 < report["before_load"] < 35 and
+                report["pointer_bits"] == {"x86":32, "x64":64}[arch] and report["backend"] == "CEF"):
+            raise RuntimeError("Extracted build failed its early catalogue or runtime check")
         data = {"platform":"Windows", "arch":arch, "smoke":report,
                 "assets":{archive.name:{"sha256":sha(archive), "bytes":archive.stat().st_size}}}
         (out / ("verification-windows-" + arch + ".json")).write_text(

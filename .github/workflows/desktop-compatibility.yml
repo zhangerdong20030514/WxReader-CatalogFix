@@ -29,10 +29,13 @@ jobs:
           [void][IO.Directory]::CreateDirectory($out)
           $records = @()
           foreach ($arch in @('x64','x86')) {
-            $name = "WxReader-CatalogFix-2.0.2.2-Windows-$arch.zip"
-            gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $name --dir $out
-            if ($LASTEXITCODE -ne 0) { throw 'Could not download private asset' }
-            $file = Join-Path $out $name
+            $pattern = "WxReader-CatalogFix-*-Windows-$arch.zip"
+            gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $pattern --dir $out
+            if ($LASTEXITCODE -ne 0) { throw 'Could not download the Windows package' }
+            $files = @(Get-ChildItem -LiteralPath $out -Filter $pattern -File)
+            if ($files.Count -ne 1) { throw "Expected one Windows $arch package" }
+            $name = $files[0].Name
+            $file = $files[0].FullName
             $unpacked = Join-Path $out $arch
             Expand-Archive -LiteralPath $file -DestinationPath $unpacked
             $env:WXREADER_SMOKE_REPORT = Join-Path $out "$arch-smoke.json"
@@ -70,8 +73,10 @@ jobs:
           set -eu
           [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9.-]*$ ]]
           mkdir -p "$RUNNER_TEMP/wx-deb" "$RUNNER_TEMP/wx-deb-report"
-          file=wxreader-catalogfix-system_2.0.2.2_all.deb
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP/wx-deb"
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wxreader-catalogfix-system_*_all.deb' --dir "$RUNNER_TEMP/wx-deb"
+          files=("$RUNNER_TEMP"/wx-deb/wxreader-catalogfix-system_*_all.deb)
+          test "${#files[@]}" -eq 1
+          test -f "${files[0]}"
           docker run --rm -e ARCH -e DEBIAN_FRONTEND=noninteractive -v "$RUNNER_TEMP/wx-deb:/pkg:ro" -v "$RUNNER_TEMP/wx-deb-report:/evidence" debian:13-slim /bin/sh -ec '
             test "$(dpkg --print-architecture)" = "$ARCH"
             apt-get -o Acquire::Retries=2 update -qq

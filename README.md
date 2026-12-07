@@ -4,7 +4,7 @@ WxReader CatalogFix支持Windows、macOS和Linux。登录微信读书（WeRead�
 
 这个版本基于DoooReyn的WxReader v2.0.2。针对《二十四史》这类有数千个章节的长书，改进了目录滚动、正倒序切换和开篇定位，也修复了反复选中文字和播放提示音时的对象累积。[原始仓库](https://github.com/DoooReyn/WxReader)
 
-**[下载桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.2)** · [之前的 Windows x64 版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.1)
+**[下载最新桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)** · [历史版本](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases)
 
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
@@ -12,9 +12,9 @@ WxReader CatalogFix支持Windows、macOS和Linux。登录微信读书（WeRead�
 | Windows 11 ARM | 推荐 `Windows-x64.zip`，x86 ZIP 也通过了兼容模式验证 | 使用 Windows 的 x64／x86 仿真层 |
 | macOS | Apple 芯片选 `macOS-arm64`，Intel 选 `macOS-x86_64` | 打开 `.dmg` 后将应用拖到“应用程序”，或完整解压 `.app.zip` |
 | Ubuntu 24.04 / Linux | Intel、AMD 64 位选 `amd64.deb` 或 `Linux-x86_64.tar.gz`，ARM64 选 `arm64.deb` 或 `Linux-arm64.tar.gz` | 用 `sudo apt install ./文件名.deb` 安装，或解压 tar 包并运行 `./WxReader` |
-| Debian 13 | 想使用发行版自带的 Qt，可选较小的 `wxreader-catalogfix-system_2.0.2.2_all.deb` | 用 apt 安装，让系统解析本机架构所需的依赖 |
+| Debian 13 | 想使用发行版自带的 Qt，可选较小的 `wxreader-catalogfix-system_2.0.2.3_all.deb` | 用 apt 安装，让系统解析本机架构所需的依赖 |
 
-Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Silicon 包分别在相应的 Mac 上启动，Linux x86-64 与 ARM64 的自带 Qt 版本分别在对应的 Ubuntu 运行器上启动。macOS 包使用临时签名，未做 Apple Developer ID 签名或公证。下载校验和及各附件的测试范围见 Release。[原生构建说明](docs/桌面构建.md) · [原生构建验证](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45784831951) · [附加兼容性检查](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/runs/45787922674)
+Windows便携包从ZIP解压后验证。macOS与Linux的构建任务分别在对应处理器上启动打包后的应用。macOS包使用临时签名。各版本的下载校验和、签名说明和实际测试结果见对应的Release。[原生构建说明](docs/桌面构建.md) · [原生构建记录](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/workflows/desktop-packages.yml) · [附加兼容性检查](https://github.com/zhangerdong20030514/WxReader-CatalogFix/actions/workflows/desktop-compatibility.yml)
 
 ## 快速开始
 
@@ -22,7 +22,7 @@ Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Si
 2. 登录微信读书，从书架打开一本书，点「自动」开始或暂停阅读，用「加速」和「减速」调整滚动速度。默认也可以按 `F10` 开始或暂停。
 3. 需要用电脑做别的事时，直接最小化阅读器就行。读完整本书时，阅读器会提示并尝试显示主窗口。
 
-测试版在「选项 → 阅读器快捷键」提供三种模式。默认保留F1给Snipaste等工具，也可全部关闭或恢复原版的全部按键。帮助可从工具栏打开。工具栏收起后，点窗口底部的「显示工具栏」即可找回。
+「选项 → 阅读器快捷键」提供三种模式。默认保留F1给Snipaste等工具，也可全部关闭或恢复原版的全部按键。帮助可从工具栏打开。工具栏收起后，点窗口底部的「显示工具栏」即可找回。
 
 **长书推荐**　想挂机自动阅读，可以选一本篇幅长的书，省去经常换书的麻烦。推荐尹小林校注的《二十四史：完本精校大全集》，从《史记》一路读到《明史》。[在微信读书打开《二十四史》](https://weread.qq.com/web/reader/1d4328e072a6d3131d4e066)
 
@@ -32,7 +32,7 @@ Windows 两种 ZIP 已在 Windows 上解压运行。macOS 的 Intel 和 Apple Si
 
 ## 长目录怎么用
 
-打开目录后，达到 300 项的长目录会显示一组快捷按钮。滚动时只排版屏幕附近的章节，小目录沿用原来的布局。
+正文仍在加载时也可以点目录。网站的章节分批出现后，达到300项的目录会显示「定位开篇」等快捷按钮，滚动时只排版屏幕附近的章节。小目录沿用网站的布局。
 
 - **定位开篇**　想从头再读，点它，再点高亮的章节名。《二十四史》会定位到「卷一·五帝本纪第一」。
 - **切为倒序／切为正序**　切换章节排列顺序。原有的小箭头可以直接跳到目录开头或末尾。

@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "2.0.2.2"
+VERSION = "2.0.2.3"
 PRODUCT = "WxReader-CatalogFix-" + VERSION
 DEB_DEPENDS = (
     "libc6 (>= 2.39), libstdc++6, libnss3, libasound2t64 | libasound2, libglib2.0-0t64 | libglib2.0-0, "
@@ -41,7 +41,7 @@ def smoke(executable, report):
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
     command(executable, "--smoke-test", env=env, timeout=120)
     data = json.loads(report.read_text(encoding="utf8"))
-    if not (data["ok"] and data["reverse"] and data["clean"] and data["rows"] == 3338 and
+    if not (data["ok"] and 0 < data["before_load"] < 35 and data["reverse"] and data["clean"] and data["rows"] == 3338 and
             data["pointer_bits"] == 64 and data["backend"] == "QtWebEngine"):
         raise RuntimeError("Packaged GUI check did not pass: " + str(data))
     return data

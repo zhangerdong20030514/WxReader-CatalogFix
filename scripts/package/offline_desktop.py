@@ -209,7 +209,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
     if mac:
         cpu_set={"x86_64","arm64"}
         runtimes=[("x86_64","x86_64-apple-darwin"),("arm64","aarch64-apple-darwin")]
-        item="WxReader-CatalogFix-2.0.2.2-macOS-Intel-and-AppleSilicon.app.zip"
+        item="WxReader-CatalogFix-2.0.2.3-macOS-Intel-and-AppleSilicon.app.zip"
         archive_root="WxReader.app"
         resources=archive_root+"/Contents/Resources"
         vendor=manifest["wheels"]["mac"]
@@ -217,7 +217,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
         cpu=target.removeprefix("linux-")
         cpu_set={cpu}
         runtimes=[(cpu,("aarch64" if cpu=="arm64" else cpu)+"-unknown-linux-gnu")]
-        item="WxReader-CatalogFix-2.0.2.2-Linux-"+cpu+"-offline.tar.gz"
+        item="WxReader-CatalogFix-2.0.2.3-Linux-"+cpu+"-offline.tar.gz"
         archive_root="WxReader-CatalogFix"
         resources=archive_root
         vendor=manifest["wheels"][target]
@@ -232,7 +232,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
         if mac:
             out.data(archive_root+"/Contents/Info.plist",plistlib.dumps({
                 "CFBundleExecutable":"WxReader","CFBundleName":"WxReader","CFBundleDisplayName":"WxReader CatalogFix",
-                "CFBundleIdentifier":"io.github.zhangerdong20030514.wxreader-catalogfix","CFBundleVersion":"2.0.2.2",
+                "CFBundleIdentifier":"io.github.zhangerdong20030514.wxreader-catalogfix","CFBundleVersion":"2.0.2.3",
                 "CFBundleShortVersionString":"2.0.2","CFBundlePackageType":"APPL",
                 "CFBundleIconFile":"WxReader.icns","LSMinimumSystemVersion":"13.0","NSHighResolutionCapable":True}))
             out.data(resources+"/WxReader.icns",mac_icon(repo))
