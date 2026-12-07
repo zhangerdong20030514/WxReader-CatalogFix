@@ -1,10 +1,11 @@
 /* Window long catalogues while keeping the genuine chapter, bookmark and lock controls. */
 (function () {
     "use strict";
-    if (window.top !== window || window.__wxReaderLargeCatalog) return;
+    if (window.top !== window || location.origin !== "https://weread.qq.com" || window.__wxReaderLargeCatalog) return;
     var rowHeight = 44;
     var minimumRows = 300;
     var active = null;
+    var nativePanel = null, opening = false, scanPending = false;
     var trigger = ".readerControls_item.catalog, button[title='目录'], button[aria-label='目录']";
     var cover = /^(扉页|封面|书名页|版权页|版权信息)$/;
 
@@ -14,8 +15,14 @@
     }
     function visible(area) {
         var rect = area.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0 && rect.right > 0 && rect.left < innerWidth &&
-            rect.bottom > 0 && rect.top < innerHeight && getComputedStyle(area).visibility !== "hidden";
+        if (!rect.width || !rect.height || rect.right <= 0 || rect.left >= innerWidth ||
+            rect.bottom <= 0 || rect.top >= innerHeight) return false;
+        for (var node = area; node && node !== document; node = node.parentElement) {
+            var style = getComputedStyle(node);
+            if (node.hidden || node.getAttribute("aria-hidden") === "true" || style.visibility === "hidden" ||
+                style.opacity === "0") return false;
+        }
+        return true;
     }
     function ensureStyle() {
         if (document.getElementById("wxreader-catalog-style")) return;
@@ -36,12 +43,26 @@
             '#wxreader-large-catalog .wxr-note{margin-left:3px}';
         document.head.appendChild(style);
     }
-    function attach(list) {
+    function chapterRows(list) {
+        return Array.prototype.filter.call(list.children, function (el) {
+            return el.classList.contains("readerCatalog_list_item");
+        });
+    }
+    function attach(list, keepPosition, initialRows) {
         var area = list.closest(".readerCatalog_list_scroll_area") || list.parentElement;
         if (!area || !area.parentElement) return;
         var rows = [], shown = [], current = -1, opening = -1, reverse = false;
         var frame = 0, initial = 0, checkTimer = 0, afterClick = 0, lastStart = -1, lastCount = -1;
-        var firstVisibleAt = Date.now(), hasOpened = false, needsSnapshot = false, disposed = false;
+        var firstVisibleAt = Date.now(), hasOpened = keepPosition, needsSnapshot = false, disposed = false;
+        var previousScroll = keepPosition ? area.scrollTop : 0, anchor = null, inset = 0;
+        if (keepPosition && previousScroll > 0) {
+            var bounds = area.getBoundingClientRect();
+            var hit = document.elementFromPoint(Math.max(0, Math.min(innerWidth-1, bounds.left+bounds.width/2)),
+                Math.max(0, Math.min(innerHeight-1, bounds.top+1)));
+            anchor = hit && hit.closest(".readerCatalog_list_item");
+            if (anchor && anchor.parentElement === list) inset = Math.max(0, bounds.top - anchor.getBoundingClientRect().top);
+            else anchor = null;
+        }
         var originalArrow = null, jumpArrow = null, jumpToTop = false;
         ensureStyle();
         var toolbar = document.createElement("div");
@@ -61,11 +82,25 @@
         // The unlabelled stock arrow travels between the ends; it does not reverse chapters.
         // Keep the same position and appearance, but jump once instead of travelling through all rows.
         var panel = area.closest(".readerCatalog") || area.parentElement;
-        originalArrow = panel.querySelector(".readerCatalog_scroller");
-        if (originalArrow && originalArrow.parentElement) {
+        function releaseArrow() {
+            if (jumpArrow) {
+                jumpArrow.removeEventListener("click", jump);
+                jumpArrow.removeEventListener("keydown", jumpKey);
+                jumpArrow.remove();
+                jumpArrow = null;
+            }
+            if (originalArrow) originalArrow.removeAttribute("data-wxr-native-arrow");
+            originalArrow = null;
+        }
+        function connectArrow() {
+            if (originalArrow && jumpArrow && panel.contains(originalArrow) && panel.contains(jumpArrow)) return;
+            releaseArrow();
+            originalArrow = panel.querySelector(".readerCatalog_scroller:not([data-wxr-jump])");
+            if (!originalArrow) return;
             jumpArrow = originalArrow.cloneNode(false);
             jumpToTop = originalArrow.classList.contains("rotate");
             jumpArrow.removeAttribute("id");
+            jumpArrow.removeAttribute("data-wxr-native-arrow");
             jumpArrow.setAttribute("data-wxr-jump", "");
             jumpArrow.setAttribute("role", "button");
             jumpArrow.tabIndex = 0;
@@ -75,6 +110,7 @@
             jumpArrow.addEventListener("keydown", jumpKey);
             drawArrow();
         }
+        connectArrow();
         function drawArrow() {
             if (!jumpArrow) return;
             jumpArrow.classList.toggle("rotate", jumpToTop);
@@ -97,10 +133,8 @@
             row.removeAttribute("data-wxr-slot");
             row.style.removeProperty("--wxr-top");
         }
-        function snapshot() {
-            rows = Array.prototype.filter.call(list.children, function (el) {
-                return el.classList.contains("readerCatalog_list_item");
-            });
+        function snapshot(freshRows) {
+            rows = freshRows || chapterRows(list);
             if (rows.length < minimumRows) { dispose(); return false; }
             if (cover.test(titleOf(rows[rows.length - 1])) && !cover.test(titleOf(rows[0]))) rows.reverse();
             current = rows.indexOf(list.querySelector(".readerCatalog_list_item_selected"));
@@ -170,13 +204,17 @@
                     current = rows.indexOf(list.querySelector(".readerCatalog_list_item_selected"));
                     locate(current); break;
                 case "native":
+                    nativePanel = area.closest(".readerCatalog") || area;
                     dispose(); break;
             }
         }
         function isStillOpen() {
             if (disposed) return;
             if (!list.isConnected || !toolbar.isConnected) { dispose(); return; }
-            if (visible(area)) hasOpened = true;
+            if (visible(area)) {
+                if (!hasOpened && !initial) paint(true);
+                hasOpened = true;
+            }
             else if (hasOpened || Date.now() - firstVisibleAt > 1500) dispose();
         }
         function trackInput() {
@@ -201,11 +239,7 @@
             window.removeEventListener("popstate", dispose);
             area.removeEventListener("scroll", later);
             toolbar.removeEventListener("click", onToolbar);
-            if (jumpArrow) {
-                jumpArrow.removeEventListener("click", jump);
-                jumpArrow.removeEventListener("keydown", jumpKey);
-                jumpArrow.remove(); originalArrow.removeAttribute("data-wxr-native-arrow");
-            }
+            releaseArrow();
             shown.forEach(clearSlot); shown.length = 0; rows.length = 0; unmark();
             list.removeAttribute("data-wxr-catalog"); list.style.removeProperty("--wxr-height");
             area.removeAttribute("data-wxr-area"); toolbar.remove();
@@ -214,8 +248,8 @@
         // Re-index only for actual chapter-list changes, never for a scroll or style update.
         var observer = new MutationObserver(function () { needsSnapshot = true; later(); });
         var visibilityObserver = new MutationObserver(isStillOpen);
-        active = {list:list,dispose:dispose};
-        if (!snapshot()) return;
+        active = {list:list,toolbar:toolbar,dispose:dispose,connectArrow:connectArrow};
+        if (!snapshot(initialRows)) return;
         paint(true);
         toolbar.addEventListener("click", onToolbar);
         area.addEventListener("scroll", later, {passive:true});
@@ -229,24 +263,108 @@
         document.addEventListener("click", trackInput, true);
         document.addEventListener("keydown", trackInput, true);
         checkTimer = setInterval(isStillOpen, 300);
-        initial = requestAnimationFrame(function () {
+        // A late install can find the reader already scrolling. Keep that position.
+        if (keepPosition) {
+            var anchorIndex = anchor ? rows.indexOf(anchor) : -1;
+            area.scrollTop = anchorIndex < 0 ? previousScroll : anchorIndex * rowHeight + Math.min(rowHeight-1, inset);
+            paint(true);
+        } else {
             initial = requestAnimationFrame(function () {
-                initial = 0; if (visible(area)) { hasOpened = true; locate(current); }
+                initial = requestAnimationFrame(function () {
+                    initial = 0;
+                    if (visible(area)) {
+                        hasOpened = true;
+                        if (current >= 0) locate(current);
+                        else paint(true);
+                    }
+                });
             });
-        });
+        }
+    }
+    function readerPage() { return /^\/web\/reader\//.test(location.pathname); }
+    function scan() {
+        scanPending = false;
+        if (active && (!active.list.isConnected || !active.toolbar.isConnected || !readerPage())) active.dispose();
+        if (nativePanel && (!nativePanel.isConnected || !visible(nativePanel))) nativePanel = null;
+        if (!readerPage()) { opening = false; return; }
+        if (active) return;
+        var lists = document.getElementsByClassName("readerCatalog_list");
+        for (var i = 0; i < lists.length; i++) {
+            var list = lists[i], area = list.closest(".readerCatalog_list_scroll_area") || list.parentElement;
+            if (!area || (nativePanel && nativePanel.contains(area)) || list.children.length < minimumRows) continue;
+            var shownNow = visible(area);
+            if (shownNow || (opening && lists.length === 1)) {
+                // Count real, direct chapter rows before inserting a toolbar. A search
+                // result or a placeholder list can have many non-chapter children.
+                var rows = chapterRows(list);
+                if (rows.length < minimumRows) continue;
+                var keepPosition = shownNow && (!opening || area.scrollTop > 0);
+                opening = false;
+                attach(list, keepPosition, rows);
+                return;
+            }
+        }
+    }
+    function scheduleScan() {
+        if (!scanPending) {
+            scanPending = true;
+            Promise.resolve().then(scan);
+        }
     }
     function triggerCapture(event) {
-        if (!event.target.closest || !event.target.closest(trigger)) return;
-        if (location.origin !== "https://weread.qq.com" || !/^\/web\/reader\//.test(location.pathname)) return;
-        var list = document.querySelector("ul.readerCatalog_list");
-        if (!list || list.children.length < minimumRows) return;
-        if (active && active.list !== list) active.dispose();
-        if (active) return;
-        var area = list.closest(".readerCatalog_list_scroll_area") || list.parentElement;
-        if (area && visible(area)) return;
-        // Do not consume the click: the official reader opens and owns its real panel.
-        attach(list);
+        if (!readerPage()) return;
+        var el = event.target;
+        opening = !!(el && el.closest && el.closest(trigger)) && !active && !(nativePanel && visible(nativePanel));
+        if (opening) scan(); // Prepare an existing list before the site's click handler lays it out.
+        scheduleScan();
+    }
+
+    // The website can mount the catalogue after a click, populate it in batches, or
+    // replace the list without a navigation. Watch structure, not mutations to row styles.
+    var panels = [];
+    var panelVisibility = new MutationObserver(scheduleScan);
+    function watchPanels() {
+        panelVisibility.disconnect();
+        panels = Array.prototype.slice.call(document.getElementsByClassName("readerCatalog"));
+        panels.forEach(function (panel) {
+            for (var node = panel; node && node !== document.documentElement; node = node.parentElement) {
+                panelVisibility.observe(node, {attributes:true, attributeFilter:["style","class","hidden","aria-hidden"]});
+            }
+        });
+    }
+    var structure = new MutationObserver(function (records) {
+        if (!readerPage() && !panels.length) return;
+        var changed = panels.some(function (panel) { return !panel.isConnected; });
+        var relevant = false;
+        for (var i = 0; i < records.length && !changed; i++) {
+            var rec = records[i];
+            if (active && active.list.contains(rec.target)) continue; // Its own row observer handles these.
+            if (rec.target.closest && rec.target.closest(".readerCatalog")) {
+                relevant = true;
+                continue;
+            }
+            for (var j = 0; j < rec.addedNodes.length; j++) {
+                var n = rec.addedNodes[j];
+                if (n.nodeType === 1 && (n.matches(".readerCatalog") ||
+                    (n.firstElementChild && n.querySelector(".readerCatalog")))) { changed = true; break; }
+            }
+        }
+        if (changed) watchPanels();
+        if (changed || (relevant && (!active || !active.list.isConnected || !active.toolbar.isConnected))) scheduleScan();
+        else if (relevant && active) active.connectArrow();
+    });
+    structure.observe(document, {childList:true, subtree:true});
+    watchPanels();
+    function afterTransition(event) {
+        if (active || !readerPage() || !event.target.closest) return;
+        if (event.target.closest(".readerCatalog") || panels.some(function (p) { return event.target.contains(p); })) scheduleScan();
     }
     document.addEventListener("click", triggerCapture, true);
+    document.addEventListener("transitionend", afterTransition, true);
+    document.addEventListener("animationend", afterTransition, true);
+    document.addEventListener("DOMContentLoaded", function () { watchPanels(); scheduleScan(); }, {once:true});
+    window.addEventListener("pageshow", scheduleScan);
+    window.addEventListener("popstate", scheduleScan);
+    scheduleScan();
     Object.defineProperty(window, "__wxReaderLargeCatalog", {value:true});
 })();

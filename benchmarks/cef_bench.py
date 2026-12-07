@@ -110,7 +110,7 @@ def main():
         summary=evaluate("qaBench("+("true" if fixed else "false")+",16)",45)
         if fixed:
             assert summary["maxRows"]<35 and summary["picked"]=="卷一·五帝本纪第一",summary
-            assert summary["cleanup"] and summary["fallback"] and summary["locked"],summary
+            assert summary["cleanup"] and summary["fallback"] and summary["locked"] and summary["open_panel_preserved"],summary
         record(event="check",engine=cef.GetVersion()["chrome_version"],entries=n,selection_listeners=listener_count,results=summary,**tree_memory())
         if duration:
             start=time.monotonic();next_run=start;next_sample=start;cycles=0;max_rows=0

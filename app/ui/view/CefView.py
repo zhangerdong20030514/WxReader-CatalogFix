@@ -71,6 +71,9 @@ class ClientHandler(object):
         if not frame.IsMain():
             return
         self.is_ready = False
+        # The reader can accept clicks while images and other resources are still loading.
+        # This independent, idempotent script does not require the JS-to-Python bridge.
+        frame.ExecuteJavascript(self.js_catalog)
         # print('=> LoadHandler::OnLoadStart()')
         # print("     url: ", browser.GetUrl())
         gSignals.cef_load_start.emit()
@@ -153,12 +156,12 @@ class CefView(QWidget, ReaderCommands):
         window_info.SetAsChild(self.handleId(), rect)
 
         # 创建 Webview
-        url = gPreferences.get(UserKey.Reader.LatestUrl)
+        url = gPreferences.get(UserKey.Reader.LatestUrl) or CefModel.HOME_PAGE
         if url == "chrome-error://chromewebdata/":
             # fix [issue#19](https://github.com/DoooReyn/WxReader/issues/19)
             url = CefModel.HOME_PAGE
         self.handler = ClientHandler(self.host.actionForShortcut)
-        self.browser = cef.CreateBrowserSync(window_info, url=url)
+        self.browser = cef.CreateBrowserSync(window_info, url="about:blank")
         self.browser.SetClientHandler(self.handler)
 
         # 绑定 JS -> Py 接口
@@ -167,6 +170,7 @@ class CefView(QWidget, ReaderCommands):
         jsb.SetFunction(CefModel.PyMethod.SendAction, self.sendAction)
         jsb.SetFunction(CefModel.PyMethod.SavedNotes, self.savedNotes)
         self.browser.SetJavascriptBindings(jsb)
+        self.browser.LoadUrl(url)
 
     def handleId(self):
         """CEF 窗口ID"""
