@@ -4,7 +4,7 @@ WxReader CatalogFix支持Windows、macOS和Linux。登录微信读书（WeRead�
 
 这个版本基于DoooReyn的WxReader v2.0.2。针对《二十四史》这类有数千个章节的长书，改进了目录滚动、正倒序切换和开篇定位，也修复了反复选中文字和播放提示音时的对象累积。[原始仓库](https://github.com/DoooReyn/WxReader)
 
-**[下载最新桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)** · [历史版本](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases)
+**[下载最新桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)** · [项目主页](https://zhangerdong20030514.github.io/WxReader-CatalogFix/) · [历史版本](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases)
 
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
