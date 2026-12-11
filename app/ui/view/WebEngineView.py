@@ -4,7 +4,10 @@ from os.path import join
 
 from PySide6.QtCore import QCoreApplication, QFile, QIODevice, QObject, Qt, QUrl, Slot
 from PySide6.QtWebChannel import QWebChannel
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
+from PySide6.QtWebEngineCore import (
+    QWebEnginePage, QWebEngineProfile, QWebEngineScript, qWebEngineChromiumSecurityPatchVersion,
+    qWebEngineChromiumVersion, qWebEngineVersion,
+)
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -18,6 +21,14 @@ from ui.model.CefModel import CefModel
 from ui.view.ReaderCommands import ReaderCommands
 
 WORLD = QWebEngineScript.ScriptWorldId.ApplicationWorld.value
+
+
+def engine_versions():
+    return {
+        "webengine": qWebEngineVersion(),
+        "chromium": qWebEngineChromiumVersion(),
+        "chromium_security": qWebEngineChromiumSecurityPatchVersion(),
+    }
 
 
 class PageBridge(QObject):
@@ -155,6 +166,9 @@ class WebEngineView(QWidget, ReaderCommands):
 
     def url(self):
         return self.web.url().toString()
+
+    def isReading(self):
+        return self.on_weread() and self.web.url().path().startswith("/web/reader/")
 
     def executeFunction(self, name, *args):
         if self._closing or not self.on_weread():

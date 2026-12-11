@@ -33,7 +33,7 @@ def initialize_cef(check):
     return cef
 
 
-def run(check=False):
+def run(check=False, test_background=False):
     Config.DEBUG = "--DEBUG" in sys.argv
     if not USE_CEF:
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
@@ -55,7 +55,7 @@ def run(check=False):
         win.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         if sys.platform == "win32":
             win.move(-20000, -20000)
-        probe = SmokeTest(win)
+        probe = SmokeTest(win, test_background=test_background)
         probe.start()
     win.show()
     if not check:
@@ -73,14 +73,14 @@ def run(check=False):
     return result
 
 
-def main():
+def main(test_background=False):
     if "--smoke-test" not in sys.argv:
         return run()
     from desktop_smoke import serve_fixture
     with tempfile.TemporaryDirectory(prefix="wxreader-check-") as temp, serve_fixture(hold_load=True) as origin:
         Config.StoragePath = temp
         Config.CheckOrigin = origin
-        return run(check=True)
+        return run(check=True, test_background=test_background)
 
 
 if __name__ == "__main__":

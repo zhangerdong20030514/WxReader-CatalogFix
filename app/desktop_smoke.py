@@ -10,10 +10,30 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from qt_compat import QtCore, QTimer, USE_CEF
+from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from conf.Config import Config
 
 FIXTURE_PATH = "/web/reader/wxreader-offline-port-test"
+BACKGROUND_PATH = "/web/reader/wxreader-background-test"
+BACKGROUND_HTML = """<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<style>body{margin:0}main{min-height:calc(100vh + 300px)}</style>
+<main>离线章节，用于检查最小化后的滚动与自动翻章。</main>
+<button class="readerFooter_button">下一章</button>
+<script>
+document.addEventListener('keydown', event => {
+    if (event.keyCode === 39 && !location.search) location.search = '?chapter=2';
+});
+</script>"""
+BACKGROUND_PROBE = """JSON.stringify({
+    visibility: document.visibilityState,
+    offset: window.scrollY,
+    chapter: location.search ? 2 : 1,
+    fixture: location.pathname === '/web/reader/wxreader-background-test',
+    installed: !!window.__wxReaderPageInstalled
+})"""
+
 HTML = """<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; connect-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
 <style>body{margin:0}.readerCatalog{display:none;width:420px;height:580px}.readerCatalog_list_scroll_area{height:440px;overflow:auto}li{height:44px}</style>
@@ -100,6 +120,8 @@ def serve_fixture(hold_load=False):
                 if hold_load:
                     page = page.replace('<!-- held resource -->', '<img hidden id="wx-test-pending" src="/pending.svg">')
                 body, mime = page.encode("utf8"), "text/html; charset=utf-8"
+            elif self.path in (BACKGROUND_PATH, BACKGROUND_PATH + "?chapter=2"):
+                body, mime = BACKGROUND_HTML.encode("utf8"), "text/html; charset=utf-8"
             elif self.path == "/pending.svg" and hold_load:
                 release.wait(15)
                 body, mime = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', "image/svg+xml"
@@ -131,7 +153,7 @@ def serve_fixture(hold_load=False):
 
 
 class SmokeTest:
-    def __init__(self, window):
+    def __init__(self, window, test_background=False):
         self.window = window
         self.view = window.view.ui_cef
         self.passed = False
@@ -140,6 +162,9 @@ class SmokeTest:
         self.timer = QTimer(window)
         self.diagnostics = {}
         self.last_snapshot = 0.0
+        self.test_background = test_background
+        self.catalogue_result = None
+        self.background_scroll = 0
 
     def start(self):
         gSignals.reader_status_tip_updated.connect(self.received)
@@ -161,6 +186,9 @@ class SmokeTest:
     def poll(self):
         if self.done:
             return
+        if self.catalogue_result is not None:
+            self.poll_background()
+            return
         if time.monotonic() - self.started > 55:
             self.finish({"ok": False, "error": "Timed out waiting for the offline catalogue",
                          "ready": self.view.is_ready, "url": self.view.url()[:160],
@@ -181,7 +209,48 @@ class SmokeTest:
 
     def received(self, status):
         if status.startswith("WX_PORT:") and not self.done:
-            self.finish(json.loads(status[len("WX_PORT:"):]))
+            result = json.loads(status[len("WX_PORT:"):])
+            if self.test_background and result["ok"]:
+                self.catalogue_result = result
+                self.started = time.monotonic()
+                self.window.showMinimized()
+                self.view.web.setUrl(QtCore.QUrl(Config.CheckOrigin + BACKGROUND_PATH))
+            else:
+                self.finish(result)
+
+    def poll_background(self):
+        if time.monotonic() - self.started > 22:
+            self.finish(dict(self.catalogue_result, ok=False, error="Minimized reading did not advance",
+                             background_scroll_px=self.background_scroll, diagnostics=self.diagnostics))
+            return
+        page = self.view.web.page()
+        self.diagnostics.update(background_ready=self.view.is_ready, background_url=self.view.url(),
+                                background_minimized=self.window.isMinimized(),
+                                background_lifecycle=page.lifecycleState().name)
+        from ui.view.WebEngineView import WORLD
+        page.runJavaScript(BACKGROUND_PROBE, WORLD, self.background_sample)
+
+    def background_sample(self, sample):
+        if self.done or not sample:
+            return
+        sample = json.loads(sample)
+        self.diagnostics["background_page"] = sample
+        if not self.view.is_ready or not sample["fixture"] or not self.window.isMinimized():
+            return
+        if sample["visibility"] != "hidden":
+            self.diagnostics["background_visibility"] = sample["visibility"]
+            return
+        action = self.window.view.ui_act_auto
+        if not action.isChecked():
+            gPreferences.set(UserKey.Reader.Speed, 24)
+            action.trigger()
+        if sample["chapter"] == 1:
+            self.background_scroll = max(self.background_scroll, sample["offset"])
+        elif self.background_scroll and sample["offset"] > 0:
+            action.trigger()
+            self.finish(dict(self.catalogue_result, background_scroll_px=self.background_scroll,
+                             background_second_chapter_px=sample["offset"], background_chapter=2,
+                             window_minimized=True, document_visibility=sample["visibility"]))
 
     def finish(self, result):
         self.done = True
@@ -190,6 +259,9 @@ class SmokeTest:
         result.update(system=platform.system(), machine=platform.machine(),
                       pointer_bits=struct.calcsize("P") * 8, qt=QtCore.qVersion(),
                       backend="CEF" if USE_CEF else "QtWebEngine")
+        if not USE_CEF:
+            from ui.view.WebEngineView import engine_versions
+            result.update(engine_versions())
         encoded = json.dumps(result, ensure_ascii=True)
         dest = os.environ.get("WXREADER_SMOKE_REPORT")
         if dest:

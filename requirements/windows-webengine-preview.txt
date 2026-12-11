@@ -1,0 +1,3 @@
+PySide6==6.12.1
+PySide6-WebEngine==6.12.1.140
+PyInstaller==6.22.3

@@ -6,7 +6,8 @@
 @Author  : DoooReyn<jl88744653@gmail.com>
 @Desc    : 多语言
 """
-from conf.Lang import LangPack
+from conf.Config import Config
+from conf.Lang import LanguageKeys, LangPack
 from helper.Signals import gSignals
 from helper.Preferences import gPreferences, UserKey
 
@@ -32,4 +33,5 @@ class I18n:
         """获取语言对应文本"""
         lang = I18n.getLang()
         pack = LangPack[lang].value
-        return pack.get(key, '__unknown__')
+        text = pack.get(key, '__unknown__')
+        return text + Config.AppTitleSuffix if key == LanguageKeys.app_name else text

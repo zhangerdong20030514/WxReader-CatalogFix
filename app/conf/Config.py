@@ -11,7 +11,8 @@
 class Config:
     # 应用名称
     AppName = 'WxReader'
-    # Set only by the packaged offline self-test, before loading preferences.
+    AppTitleSuffix = ''
+    # A portable build or offline self-test can choose its own profile.
     StoragePath = None
     CheckOrigin = None
 
