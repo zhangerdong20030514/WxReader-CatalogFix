@@ -9,7 +9,7 @@ description = "Desktop WeRead client with a virtualized long chapter list"
 readme = "README.md"
 requires-python = ">=3.10,<3.15"
 license-files = ["LICENSE.md", "licenses/LICENSE.ME", "licenses/LICENSE.QT", "licenses/third-party/Qt/*.txt"]
-dependencies = ["PySide6==6.10.3"]
+dependencies = ["PySide6==6.12.1", "PySide6-WebEngine==6.12.1.140"]
 authors = [{ name = "WxReader CatalogFix contributors" }]
 
 [project.urls]

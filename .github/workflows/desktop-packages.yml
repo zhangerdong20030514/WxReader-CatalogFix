@@ -11,6 +11,10 @@ on:
         description: Optional existing draft Release tag for tested assets
         type: string
         required: false
+      append_tag:
+        description: Optional published tag to receive all eight native downloads after verification
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -25,9 +29,13 @@ jobs:
       - id: select
         env:
           TARGET: ${{ inputs.target }}
+          DRAFT: ${{ inputs.draft_tag }}
+          PUBLISHED: ${{ inputs.append_tag }}
         run: |
           python3 - <<'PY'
           import json, os
+          if os.environ["PUBLISHED"] and (os.environ["DRAFT"] or os.environ["TARGET"] != "all"):
+              raise SystemExit("Appending to a release requires all targets and an empty draft tag")
           targets = [
               {"key":"macos-arm64", "runner":"macos-15", "arch":"arm64", "python_arch":"arm64"},
               {"key":"macos-x86_64", "runner":"macos-15-intel", "arch":"x86_64", "python_arch":"x64"},
@@ -65,7 +73,7 @@ jobs:
           minizip=libminizip1
           if apt-cache show libminizip1t64 2>/dev/null | grep -q '^Package: libminizip1t64$'; then minizip=libminizip1t64; fi
           sudo apt-get install -y --no-install-recommends \
-            xvfb xauth libegl1 libgl1 libopengl0 libgbm1 libnss3 libasound2t64 libpulse0 \
+            xvfb xauth openbox libegl1 libgl1 libopengl0 libgbm1 libnss3 libasound2t64 libpulse0 \
             libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 \
             libxcb-shape0 libxcb-dri3-0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxcb-xinerama0 libxkbcommon-x11-0 \
             libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 libxtst6 libxkbfile1 \
@@ -79,7 +87,12 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a -s '-screen 0 1280x800x24' python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+            xvfb-run -a -s '-screen 0 1280x800x24' bash -ec '
+              openbox --sm-disable &
+              wm=$!
+              trap "kill $wm 2>/dev/null || true" EXIT
+              python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+            '
           else
             python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
           fi
@@ -119,3 +132,24 @@ jobs:
           retention-days: 1
           compression-level: 0
           if-no-files-found: error
+
+  append:
+    if: inputs.append_tag != ''
+    needs: native
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check all native downloads before adding them to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.append_tag }}
+        run: |
+          set -eu
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'WxReader-*' --dir "$RUNNER_TEMP/downloads"
+          python3 scripts/package/append_native.py "$RELEASE_TAG" "$RUNNER_TEMP/downloads"

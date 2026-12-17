@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import platform
+import plistlib
 import shutil
 import struct
 import subprocess
@@ -41,8 +42,12 @@ def smoke(executable, report):
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
     command(executable, "--smoke-test", env=env, timeout=120)
     data = json.loads(report.read_text(encoding="utf8"))
-    if not (data["ok"] and 0 < data["before_load"] < 35 and data["reverse"] and data["clean"] and data["rows"] == 3338 and
-            data["pointer_bits"] == 64 and data["backend"] == "QtWebEngine"):
+    if not (data["ok"] and 0 < data["before_load"] < 35 and data["reverse"] and data["clean"] and
+            data["rows"] == 3338 and data["picked"] == "卷一·五帝本纪第一" and data["pointer_bits"] == 64 and
+            data["backend"] == "QtWebEngine" and data["qt"] == "6.12.1" and data["webengine"] == "6.140.0" and
+            data["chromium"] == "140.0.7339.264" and data["window_minimized"] and
+            data["document_visibility"] == "hidden" and data["background_chapter"] == 2 and
+            data["background_scroll_px"] > 0 and data["background_second_chapter_px"] > 0):
         raise RuntimeError("Packaged GUI check did not pass: " + str(data))
     return data
 
@@ -72,7 +77,8 @@ def build(work, mac, arch):
     shutil.copytree(ROOT / "licenses", policy)
     shutil.copy2(ROOT / "LICENSE.md", policy / "PROJECT-LICENSE.md")
     import importlib.metadata as metadata
-    for pkg in ("PySide6", "PySide6-Essentials", "PySide6-Addons", "shiboken6", "pyinstaller"):
+    for pkg in ("PySide6", "PySide6-Essentials", "PySide6-Addons", "PySide6-WebEngine",
+                "PySide6-Pdf", "shiboken6", "pyinstaller"):
         dist = metadata.distribution(pkg)
         for item in dist.files or []:
             if ".dist-info/" not in str(item) or not (
@@ -93,7 +99,7 @@ def build(work, mac, arch):
     if mac:
         args += ["--icon", ico, "--target-arch", arch,
                  "--osx-bundle-identifier", "io.github.zhangerdong20030514.wxreader-catalogfix"]
-    command(*args, ROOT / "app/Application.py")
+    command(*args, ROOT / "scripts/package/desktop_entry.py")
     return ico, work / "dist" / ("WxReader.app" if mac else "WxReader")
 
 
@@ -121,6 +127,11 @@ def validate_bins(bundle, main, mac, arch):
 
 
 def macos(work, bundle, out, arch):
+    plist = bundle / "Contents/Info.plist"
+    metadata = plistlib.loads(plist.read_bytes())
+    metadata.update(CFBundleShortVersionString=VERSION, CFBundleVersion=VERSION, LSMinimumSystemVersion="14.0")
+    plist.write_bytes(plistlib.dumps(metadata))
+    command("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
     command("codesign", "--verify", "--deep", "--strict", bundle)
     zipped = out / (PRODUCT + "-macOS-" + arch + ".app.zip")
     command("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", bundle, zipped)
@@ -129,7 +140,7 @@ def macos(work, bundle, out, arch):
     command("ditto", bundle, image_src / bundle.name)
     (image_src / "Applications").symlink_to("/Applications")
     dmg = out / (PRODUCT + "-macOS-" + arch + ".dmg")
-    command("hdiutil", "create", "-quiet", "-format", "UDZO", "-volname", "WxReader CatalogFix",
+    command("hdiutil", "create", "-format", "UDZO", "-volname", "WxReader CatalogFix",
             "-srcfolder", image_src, dmg)
     command("hdiutil", "verify", "-quiet", dmg)
     mounted = work / "mounted"
@@ -146,7 +157,8 @@ def macos(work, bundle, out, arch):
     command("ditto", "-x", "-k", zipped, unpacked)
     unpacked_app = unpacked / bundle.name
     command("codesign", "--verify", "--deep", "--strict", unpacked_app)
-    result["app_zip_smoke"] = smoke(unpacked_app / "Contents/MacOS/WxReader", work / "zip-smoke.json")["ok"]
+    result["app_zip"] = smoke(unpacked_app / "Contents/MacOS/WxReader", work / "zip-smoke.json")
+    result["app_zip_smoke"] = result["app_zip"]["ok"]
     return [dmg, zipped], result
 
 
@@ -188,7 +200,8 @@ def linux(work, bundle, out, arch, ico):
     with tarfile.open(archive) as tf:
         tf.extractall(unpacked, filter="data")
     portable = unpacked / "WxReader-CatalogFix"
-    result["tar_smoke"] = smoke(portable / "WxReader", work / "tar-smoke.json")["ok"]
+    result["tar"] = smoke(portable / "WxReader", work / "tar-smoke.json")
+    result["tar_smoke"] = result["tar"]["ok"]
     return [archive, deb], result
 
 
