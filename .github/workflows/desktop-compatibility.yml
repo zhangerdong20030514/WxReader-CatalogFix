@@ -105,19 +105,26 @@ jobs:
           files=("$RUNNER_TEMP"/wx-deb/wxreader-catalogfix-system_*_all.deb)
           test "${#files[@]}" -eq 1
           test -f "${files[0]}"
-          docker run --rm -e ARCH -e DEBIAN_FRONTEND=noninteractive -v "$RUNNER_TEMP/wx-deb:/pkg:ro" -v "$RUNNER_TEMP/wx-deb-report:/evidence" debian:13-slim /bin/sh -ec '
+          docker build --tag wxreader-system-check -f - "$RUNNER_TEMP/wx-deb" <<'DOCKERFILE'
+          FROM debian:13-slim
+          COPY *.deb /pkg/
+          RUN apt-get -o Acquire::Retries=2 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /pkg/*.deb xvfb xauth util-linux passwd libgl1-mesa-dri && useradd -m tester
+          USER tester
+          DOCKERFILE
+          # The installed package only sees an offline fixture, loopback and a writable report folder.
+          chmod 0777 "$RUNNER_TEMP/wx-deb-report"
+          docker run --rm --network=none --cap-drop=ALL --security-opt=no-new-privileges -e ARCH \
+            -v "$RUNNER_TEMP/wx-deb-report:/evidence" wxreader-system-check /bin/sh -ec '
             test "$(dpkg --print-architecture)" = "$ARCH"
-            apt-get -o Acquire::Retries=2 update -qq
-            apt-get install -y --no-install-recommends /pkg/*.deb xvfb xauth util-linux passwd
             dpkg -s wxreader-catalogfix-system | grep -q "^Status: install ok installed$"
-            useradd -m tester
-            chmod 0777 /evidence
-            runuser -u tester -- env PYTHONPATH=/usr/share/wxreader-catalogfix-system/app python3 -c "import json,platform;from PySide6 import QtCore,QtWebEngineWidgets,QtWebChannel;import Application;from helper.Cmm import Cmm;from conf.ResMap import ResMap;assert \"data-wxr-jump\" in Cmm.readFile(ResMap.js_compact_catalog);print(json.dumps(dict(installed=True,qt=QtCore.qVersion(),cpu=platform.machine())))" > /evidence/native-import.json
-            if runuser -u tester -- unshare -Ur true 2>/dev/null; then
-              runuser -u tester -- env WXREADER_SMOKE_REPORT=/evidence/gui.json LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a wxreader-catalogfix-system --smoke-test
-            else
-              echo "Container policy restricts user namespaces; this Debian check covers installation and native Qt imports." > /evidence/gui-not-run.txt
+            PYTHONPATH=/usr/share/wxreader-catalogfix-system/app python3 -c "import json,platform;from PySide6 import QtCore,QtWebEngineWidgets,QtWebChannel;import Application;from helper.Cmm import Cmm;from conf.ResMap import ResMap;assert \"data-wxr-jump\" in Cmm.readFile(ResMap.js_compact_catalog);print(json.dumps(dict(installed=True,qt=QtCore.qVersion(),cpu=platform.machine())))" > /evidence/native-import.json
+            if ! unshare -Ur true 2>/dev/null; then
+              # Only for this isolated, offline CI process. Never set in the shipped application.
+              export QTWEBENGINE_DISABLE_SANDBOX=1
+              echo "Docker blocks user namespaces. The offline GUI test ran without the inner Chromium sandbox." > /evidence/isolation.txt
             fi
+            WXREADER_SMOKE_REPORT=/evidence/gui.json LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a wxreader-catalogfix-system --smoke-test
+            python3 -c "import json; report=json.load(open(\"/evidence/gui.json\")); assert report[\"ok\"] and report[\"rows\"] == 3338 and report[\"reverse\"] and report[\"clean\"]"
             sha256sum /pkg/*.deb > /evidence/package.sha256
           '
           if [[ "$FROM_SOURCE" == true ]]; then
