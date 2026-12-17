@@ -4,12 +4,15 @@ WxReader CatalogFix支持Windows、macOS和Linux。登录微信读书（WeRead�
 
 这个版本基于DoooReyn的WxReader v2.0.2。针对《二十四史》这类有数千个章节的长书，改进了目录滚动、正倒序切换和开篇定位，也修复了反复选中文字和播放提示音时的对象累积。[原始仓库](https://github.com/DoooReyn/WxReader)
 
-**[下载最新桌面版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)** · [项目主页](https://zhangerdong20030514.github.io/WxReader-CatalogFix/) · [历史版本](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases)
+**[Windows x64最新版](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/latest)** · [Windows 32位、macOS和Linux下载](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases/tag/v2.0.2-catalogfix.3) · [项目主页](https://zhangerdong20030514.github.io/WxReader-CatalogFix/) · [历史版本](https://github.com/zhangerdong20030514/WxReader-CatalogFix/releases)
+
+Windows x64从2.0.2.4起采用Qt WebEngine，内置Chromium 140。请完整解压到新的可写文件夹，双击 `WxReader.exe`，首次使用时扫码登录。浏览器资料和设置保存在程序旁的 `profile` 文件夹里，分享给其他人时请使用原始ZIP。
 
 | 系统 | 选哪个文件 | 打开方法 |
 | --- | --- | --- |
-| Windows | 64 位选 `Windows-x64.zip`；32 位选 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
-| Windows 11 ARM | 推荐 `Windows-x64.zip`，x86 ZIP 也通过了兼容模式验证 | 使用 Windows 的 x64／x86 仿真层 |
+| Windows x64 | 2.0.2.4 的 `Windows-x64.zip` | 完整解压后双击 `WxReader.exe` |
+| Windows 32位 | 2.0.2.3 的 `Windows-x86.zip` | 完整解压后双击 `WxReader.exe` |
+| Windows 11 ARM | 通过系统仿真运行Windows包 | 各版本的兼容性测试结果见对应的Release |
 | macOS | Apple 芯片选 `macOS-arm64`，Intel 选 `macOS-x86_64` | 打开 `.dmg` 后将应用拖到“应用程序”，或完整解压 `.app.zip` |
 | Ubuntu 24.04 / Linux | Intel、AMD 64 位选 `amd64.deb` 或 `Linux-x86_64.tar.gz`，ARM64 选 `arm64.deb` 或 `Linux-arm64.tar.gz` | 用 `sudo apt install ./文件名.deb` 安装，或解压 tar 包并运行 `./WxReader` |
 | Debian 13 | 想使用发行版自带的 Qt，可选较小的 `wxreader-catalogfix-system_2.0.2.3_all.deb` | 用 apt 安装，让系统解析本机架构所需的依赖 |
@@ -42,15 +45,15 @@ Windows便携包从ZIP解压后验证。macOS与Linux的构建任务分别在对
 
 ## 从源码运行
 
-Windows x64 的原版 CEF 环境使用 Python 3.7.9 和 PySide6 6.4.3。Windows x86 在 32 位 Python 3.7.9 环境中安装 `requirements/windows-x86.txt`。以下是 x64 示例。
+Windows x64版使用64位Python 3.12。可按以下步骤启动WebEngine版。
 
 ```powershell
-py -3.7 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "PySide6==6.4.3" "cefpython3==66.0"
-.\.venv\Scripts\python.exe app\Application.py
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements/windows-webengine.txt
+.\.venv\Scripts\python.exe app\windows_webengine.py
 ```
 
-macOS 或 Linux 可用目标 CPU 的 Python 3.12 建虚拟环境，安装 `requirements/desktop-webengine.txt` 后运行 `python app/Application.py`。GitHub Release 中的 Python wheel 同样依赖相应平台的 PySide6。
+Windows x86在32位Python 3.7.9环境中安装 `requirements/windows-x86.txt`。macOS或Linux使用目标CPU的Python 3.12创建虚拟环境，安装 `requirements/desktop-webengine.txt`。这些环境使用 `python app/Application.py` 启动。
 
 [Windows 打包说明](scripts/package/CatalogFix.md) · [macOS/Linux 打包说明](docs/桌面构建.md) · [性能测试记录](benchmarks/README.md)
 

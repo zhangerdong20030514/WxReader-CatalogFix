@@ -18,7 +18,6 @@ from qt_compat import (
     QToolBar, QApplication, QLineEdit, QPushButton
 )
 
-from conf.Config import Config
 from conf.Lang import LanguageKeys
 from conf.Menus import MainToolbar, MainTray
 from conf.ResMap import ResMap
@@ -331,10 +330,10 @@ class WindowView(QMainWindow):
     def onToolbarAbout():
         """打开关于视图"""
         content = Cmm.readFile(ResMap.html_about)
-        if Config.AppTitleSuffix and not USE_CEF:
+        if not USE_CEF:
             from ui.view.WebEngineView import engine_versions
             versions = engine_versions()
-            detail = ("<p>WebEngine预览版<br>Qt WebEngine {webengine}<br>Chromium {chromium}"
+            detail = ("<p>Qt WebEngine {webengine}<br>Chromium {chromium}"
                       "<br>Chromium安全补丁版本 {chromium_security}</p>").format(**versions)
             content = content.replace("</body>", detail + "</body>")
         exec_qt(NoticeView(Views.About,

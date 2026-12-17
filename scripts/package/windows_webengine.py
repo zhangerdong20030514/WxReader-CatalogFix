@@ -1,4 +1,4 @@
-"""Build a separate Windows x64 preview using the project's Qt WebEngine backend."""
+"""Build the Windows x64 portable distribution using the Qt WebEngine backend."""
 import argparse
 from importlib import metadata
 from pathlib import Path
@@ -7,15 +7,16 @@ import sys
 import tempfile
 
 from assemble_catalogfix import pe_machine
-from native_desktop import ROOT, command
+from native_desktop import ROOT, VERSION, command
 
 
-NAME = "WxReader-WebEngine-Preview"
+NAME = "WxReader"
 
 
 def add_notices(target):
     shutil.copytree(ROOT / "licenses", target)
     shutil.copy2(ROOT / "LICENSE.md", target / "PROJECT-LICENSE.md")
+    shutil.copy2(Path(sys.base_prefix) / "LICENSE.txt", target / "PYTHON-LICENSE.txt")
     for package in ("PySide6", "PySide6-Essentials", "PySide6-Addons", "PySide6-WebEngine",
                     "PySide6-Pdf", "shiboken6", "PyInstaller"):
         dist = metadata.distribution(package)
@@ -33,9 +34,33 @@ def add_notices(target):
                 shutil.copy2(source, dest)
 
 
+def version_file(work):
+    from PyInstaller.utils.win32.versioninfo import (
+        FixedFileInfo, StringFileInfo, StringStruct, StringTable, VarFileInfo, VarStruct, VSVersionInfo,
+    )
+
+    number = tuple(int(n) for n in VERSION.split("."))
+    values = {
+        "FileDescription": "WxReader CatalogFix",
+        "FileVersion": VERSION,
+        "OriginalFilename": NAME + ".exe",
+        "ProductName": "WxReader CatalogFix",
+        "ProductVersion": VERSION,
+    }
+    strings = [StringStruct(key, value) for key, value in values.items()]
+    version = VSVersionInfo(
+        ffi=FixedFileInfo(filevers=number, prodvers=number, fileType=1),
+        kids=[StringFileInfo([StringTable("040904B0", strings)]),
+              VarFileInfo([VarStruct("Translation", [1033, 1200])])],
+    )
+    path = work / "version.txt"
+    path.write_text(str(version), encoding="utf8")
+    return path
+
+
 def build(output):
     if sys.platform != "win32" or pe_machine(Path(sys.executable)) != 0x8664:
-        raise SystemExit("The preview builder requires Windows x64 Python.")
+        raise SystemExit("The WebEngine builder requires Windows x64 Python.")
     output.mkdir(parents=True, exist_ok=True)
     app = output / NAME
     if app.exists():
@@ -46,12 +71,13 @@ def build(output):
         command(
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
             "--windowed", "--name", NAME, "--log-level", "WARN",
-            "--icon", ROOT / "resources/icon/app.ico", "--paths", ROOT / "app",
+            "--icon", ROOT / "resources/icon/app.ico", "--version-file", version_file(work),
+            "--paths", ROOT / "app",
             "--workpath", work / "work", "--specpath", work, "--distpath", work / "dist",
             "--exclude-module", "cefpython3", "--exclude-module", "PySide2",
             "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
             "--hidden-import", "PySide6.QtWebChannel", "--hidden-import", "PySide6.QtWebEngineWidgets",
-            ROOT / "app/windows_webengine_preview.py",
+            ROOT / "app/windows_webengine.py",
         )
         staged = work / "dist" / NAME
         for name in (NAME + ".exe", "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe"):

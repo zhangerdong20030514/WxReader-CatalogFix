@@ -1,8 +1,22 @@
 # Windows 便携包
 
-当前 Release 的 `WxReader.exe` 是小型 Windows 启动器。程序入口为同目录的 `app/Application.py`；`runtime/pythonw.exe` 在应用目录作为工作目录时载入它。Release 附有 ZIP 的 SHA-256 校验和。
+## Windows x64 · Qt WebEngine
 
-## 发布组成
+使用64位Python 3.12，在仓库根目录执行以下命令。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements/windows-webengine.txt
+.\.venv\Scripts\python.exe scripts/package/windows_release.py --arch x64 --out dist/packages
+```
+
+打包入口为 `app/windows_webengine.py`。构建器从新建目录收集程序、运行库及许可，解压ZIP后通过 `WxReader.exe --smoke-test` 检查长目录和最小化后的翻章。运行报告和ZIP校验值保存在 `verification-windows-x64.json`。
+
+普通启动时，浏览器和设置使用 `WxReader.exe` 旁的 `profile` 文件夹。首次启动只从旧版设置中读取速度、步幅和快捷键模式。
+
+## 旧版CEF构建
+
+传入 `--runtime` 时使用CEF启动器。它从便携目录的 `runtime/pythonw.exe` 加载 `app/Application.py`。
 
 | 路径 | 来源 |
 | --- | --- |

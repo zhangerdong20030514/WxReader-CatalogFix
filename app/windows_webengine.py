@@ -1,7 +1,6 @@
-"""Windows x64 preview entry point with a profile beside the unpacked app."""
+"""Windows x64 WebEngine launcher with a profile beside the unpacked app."""
 import json
 from pathlib import Path
-import platform
 import sys
 
 from PySide6.QtCore import QLockFile
@@ -31,16 +30,17 @@ def copy_reading_preferences(source):
 
 def profile_error(message):
     app = QApplication([])
-    QMessageBox.warning(None, "WxReader WebEngine预览版", message)
+    QMessageBox.warning(None, "WxReader CatalogFix", message)
     return 1
 
 
 def main():
-    if sys.platform != "win32" or platform.machine().upper() not in ("AMD64", "X86_64"):
-        raise SystemExit("Use the Windows x64 Python runtime for this preview.")
+    # The host architecture can be ARM64 even when this process is emulated x64.
+    if sys.platform != "win32" or sys.maxsize <= 2**32:
+        raise SystemExit("Use a 64-bit Windows Python runtime.")
     legacy_config = Path(Cmm.appConfigAt())
-    Config.AppName = "WxReader-WebEngine-Preview"
-    Config.AppTitleSuffix = " · WebEngine预览版"
+    Config.AppName = "WxReader-CatalogFix"
+    Config.AppTitleSuffix = " · WebEngine"
     if "--smoke-test" in sys.argv:
         return run_desktop(test_background=True)
 
@@ -49,12 +49,12 @@ def main():
     try:
         profile.mkdir(parents=True, exist_ok=True)
     except OSError:
-        return profile_error("请把整个预览包解压到可写入的文件夹后再启动。")
+        return profile_error("请把整个便携包解压到可写入的文件夹后再启动。")
     Config.StoragePath = str(profile)
     lock = QLockFile(str(profile / "WxReader.lock"))
     lock.setStaleLockTime(0)
     if not lock.tryLock(0):
-        return profile_error("预览版已打开，或当前文件夹的资料无法写入。")
+        return profile_error("阅读器已打开，或当前文件夹的资料无法写入。")
     try:
         if not Path(Cmm.appConfigAt()).exists():
             copy_reading_preferences(legacy_config)

@@ -6,6 +6,10 @@ on:
         description: Release or draft containing the packages to verify
         required: true
         type: string
+      windows_x64_only:
+        description: Check just the Windows x64 WebEngine ZIP
+        type: boolean
+        default: false
 permissions:
   # GitHub only exposes draft releases to callers with push-level access.
   # This manually dispatched workflow only reads their assets.
@@ -13,22 +17,25 @@ permissions:
 
 jobs:
   windows-emulation:
-    name: Windows 11 ARM64 · x64 and x86 emulation
+    name: Windows 11 ARM64 · Windows emulation
     runs-on: windows-11-arm
     timeout-minutes: 12
     steps:
-      - name: Start both Windows packages on ARM hardware
+      - name: Start the selected Windows packages on ARM hardware
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          WINDOWS_X64_ONLY: ${{ inputs.windows_x64_only }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:RUNNER_ARCH -ne 'ARM64' -or $env:RELEASE_TAG -notmatch '^v[0-9][A-Za-z0-9.-]*$') { throw 'Unexpected runner or tag' }
           $out = Join-Path $env:RUNNER_TEMP 'wx-winarm'
           [void][IO.Directory]::CreateDirectory($out)
           $records = @()
-          foreach ($arch in @('x64','x86')) {
+          $architectures = @('x64')
+          if ($env:WINDOWS_X64_ONLY -ne 'true') { $architectures += 'x86' }
+          foreach ($arch in $architectures) {
             $pattern = "WxReader-CatalogFix-*-Windows-$arch.zip"
             gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern $pattern --dir $out
             if ($LASTEXITCODE -ne 0) { throw 'Could not download the Windows package' }
@@ -44,9 +51,13 @@ jobs:
             $result = Get-Content -LiteralPath $env:WXREADER_SMOKE_REPORT -Raw -Encoding utf8 | ConvertFrom-Json
             $bits = if ($arch -eq 'x64') {64} else {32}
             if (-not $result.ok -or $result.pointer_bits -ne $bits) { throw 'Wrong process architecture' }
+            if ($env:WINDOWS_X64_ONLY -eq 'true' -and
+                ($result.backend -ne 'QtWebEngine' -or -not $result.window_minimized -or $result.background_chapter -ne 2)) {
+              throw 'The WebEngine package did not advance chapters while minimized'
+            }
             $records += [pscustomobject]@{host=$env:RUNNER_ARCH;mode="Windows emulation";package=$name;sha256=(Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant();smoke=$result}
           }
-          $records | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $out 'verification.json')
+          ConvertTo-Json -InputObject $records -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $out 'verification.json')
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: compatibility-windows-arm
@@ -54,6 +65,7 @@ jobs:
           retention-days: 3
 
   debian-system:
+    if: ${{ !inputs.windows_x64_only }}
     name: Debian 13 system package · ${{ matrix.arch }}
     strategy:
       fail-fast: false
