@@ -3,11 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release or draft containing the packages to verify
+        description: Release or draft containing the packages, or the base tag for a source check
         required: true
         type: string
       windows_x64_only:
         description: Check just the Windows x64 WebEngine ZIP
+        type: boolean
+        default: false
+      system_from_source:
+        description: Build the Debian system package and test it on amd64 and arm64 before publication
         type: boolean
         default: false
 permissions:
@@ -17,6 +21,7 @@ permissions:
 
 jobs:
   windows-emulation:
+    if: ${{ !inputs.system_from_source }}
     name: Windows 11 ARM64 · Windows emulation
     runs-on: windows-11-arm
     timeout-minutes: 12
@@ -65,7 +70,7 @@ jobs:
           retention-days: 3
 
   debian-system:
-    if: ${{ !inputs.windows_x64_only }}
+    if: ${{ inputs.system_from_source || !inputs.windows_x64_only }}
     name: Debian 13 system package · ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -76,16 +81,27 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: inputs.system_from_source
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - name: Install using Debian's native package manager
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           ARCH: ${{ matrix.arch }}
+          FROM_SOURCE: ${{ inputs.system_from_source }}
         run: |
           set -eu
           [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9.-]*$ ]]
           mkdir -p "$RUNNER_TEMP/wx-deb" "$RUNNER_TEMP/wx-deb-report"
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wxreader-catalogfix-system_*_all.deb' --dir "$RUNNER_TEMP/wx-deb"
+          if [[ "$FROM_SOURCE" == true ]]; then
+            git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- app resources
+            python3 scripts/package/debian_system.py --out "$RUNNER_TEMP/wx-deb"
+          else
+            gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wxreader-catalogfix-system_*_all.deb' --dir "$RUNNER_TEMP/wx-deb"
+          fi
           files=("$RUNNER_TEMP"/wx-deb/wxreader-catalogfix-system_*_all.deb)
           test "${#files[@]}" -eq 1
           test -f "${files[0]}"
@@ -104,6 +120,9 @@ jobs:
             fi
             sha256sum /pkg/*.deb > /evidence/package.sha256
           '
+          if [[ "$FROM_SOURCE" == true ]]; then
+            cp "${files[0]}" "$RUNNER_TEMP/wx-deb-report/"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: compatibility-debian-${{ matrix.arch }}
