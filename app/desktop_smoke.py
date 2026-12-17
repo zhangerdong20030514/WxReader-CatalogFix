@@ -18,18 +18,53 @@ FIXTURE_PATH = "/web/reader/wxreader-offline-port-test"
 BACKGROUND_PATH = "/web/reader/wxreader-background-test"
 BACKGROUND_HTML = """<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<style>body{margin:0}main{min-height:calc(100vh + 300px)}</style>
+<style>body{margin:0}main{height:calc(100vh + 470.2px)}</style>
 <main>离线章节，用于检查最小化后的滚动与自动翻章。</main>
-<button class="readerFooter_button">下一章</button>
+<div class="readerFooter"><button class="readerFooter_button" hidden>下一章</button>
+<button class="readerFooter_button" id="next"><span>下一页</span></button></div>
 <script>
+if (!location.search) sessionStorage.clear();
+const next = document.querySelector('#next');
+function distanceToBottom() {
+    const root = document.scrollingElement;
+    return root.scrollHeight - root.clientHeight - root.scrollTop;
+}
+next.addEventListener('click', () => {
+    sessionStorage.turnGap = distanceToBottom();
+    sessionStorage.turnClicks = Number(sessionStorage.turnClicks || 0) + 1;
+    if (document.body.dataset.part === '2' && !location.search) {
+        setTimeout(() => { location.search = '?chapter=2'; }, 1100);
+    }
+});
 document.addEventListener('keydown', event => {
-    if (event.keyCode === 39 && !location.search) location.search = '?chapter=2';
+    if (event.keyCode !== 39) return;
+    sessionStorage.turnKeys = Number(sessionStorage.turnKeys || 0) + 1;
+    if (location.search || document.body.dataset.part) return;
+    // The first navigation changes the visible page without changing location.
+    // The chapter button then accepts a click only, exercising the fallback.
+    sessionStorage.pageGap = distanceToBottom();
+    const loader = document.createElement('div');
+    loader.className = 'readerChapterContentLoading';
+    loader.textContent = '加载中';
+    document.body.appendChild(loader);
+    setTimeout(() => {
+        loader.remove();
+        document.body.dataset.part = '2';
+        document.querySelector('main').style.height = 'calc(100vh + 190px)';
+        next.querySelector('span').textContent = '下一章';
+        scrollTo(0, 0);
+    }, 600);
 });
 </script>"""
 BACKGROUND_PROBE = """JSON.stringify({
     visibility: document.visibilityState,
     offset: window.scrollY,
     chapter: location.search ? 2 : 1,
+    part: Number(document.body.dataset.part || 1),
+    pageGap: Number(sessionStorage.pageGap || 0),
+    gap: Number(sessionStorage.turnGap || 0),
+    clicks: Number(sessionStorage.turnClicks || 0),
+    keys: Number(sessionStorage.turnKeys || 0),
     fixture: location.pathname === '/web/reader/wxreader-background-test',
     installed: !!window.__wxReaderPageInstalled
 })"""
@@ -165,6 +200,7 @@ class SmokeTest:
         self.test_background = test_background
         self.catalogue_result = None
         self.background_scroll = 0
+        self.second_page_scroll = 0
 
     def start(self):
         gSignals.reader_status_tip_updated.connect(self.received)
@@ -245,10 +281,21 @@ class SmokeTest:
             gPreferences.set(UserKey.Reader.Speed, 24)
             action.trigger()
         if sample["chapter"] == 1:
-            self.background_scroll = max(self.background_scroll, sample["offset"])
+            if sample["part"] == 1:
+                self.background_scroll = max(self.background_scroll, sample["offset"])
+            else:
+                self.second_page_scroll = max(self.second_page_scroll, sample["offset"])
         elif self.background_scroll and sample["offset"] > 0:
             action.trigger()
+            if (sample["clicks"] != 1 or sample["keys"] != 2 or not self.second_page_scroll
+                    or abs(sample["gap"]) > 1 or abs(sample["pageGap"]) > 1):
+                self.finish(dict(self.catalogue_result, ok=False, error="Missing, duplicate or early turn",
+                                 diagnostics=self.diagnostics))
+                return
             self.finish(dict(self.catalogue_result, background_scroll_px=self.background_scroll,
+                             same_url_second_page_px=self.second_page_scroll, page_gap_px=sample["pageGap"],
+                             turn_clicks=sample["clicks"], bottom_gap_px=sample["gap"],
+                             turn_keys=sample["keys"],
                              background_second_chapter_px=sample["offset"], background_chapter=2,
                              window_minimized=True, document_visibility=sample["visibility"]))
 

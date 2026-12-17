@@ -170,6 +170,11 @@ class WebEngineView(QWidget, ReaderCommands):
     def isReading(self):
         return self.on_weread() and self.web.url().path().startswith("/web/reader/")
 
+    def doAuto(self):
+        if self.isReading() and self.is_ready and self.scrollable():
+            self.executeFunction("resetChapterTurn")
+        super().doAuto()
+
     def executeFunction(self, name, *args):
         if self._closing or not self.on_weread():
             return

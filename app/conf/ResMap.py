@@ -26,6 +26,6 @@ class ResMap:
     img_alipay_qrcode = ":img/alipay_qrcode"
     img_avatar = ":img/avatar"
     img_wx_qrcode = ":img/wx_qrcode"
-    js_inject = ":js/inject"
     js_compact_catalog = ":js/compact_catalog"
+    js_inject = ":js/inject"
     theme_default = ":theme/default"

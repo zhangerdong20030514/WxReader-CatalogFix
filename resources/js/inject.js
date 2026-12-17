@@ -179,48 +179,88 @@ function interactionOpen() {
  * 是否已滚动到底部
  */
 function isScrollToEnd() {
-    // 变量scrollTop是滚动条滚动时，滚动条上端距离顶部的距离
-    const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
-    // 变量windowHeight是可视区的高度
-    const windowHeight = document.documentElement.clientHeight || document.body.clientHeight;
-    // 变量scrollHeight是滚动条的总高度（当前可滚动的页面的总高度）
-    const scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
-    // 滚动条到底部
-    return scrollTop + windowHeight >= scrollHeight;
+    // Chromium rounds heights but exposes fractional offsets at 125% / 150% scaling.
+    const root = document.scrollingElement || document.documentElement;
+    return root.clientHeight > 0 && root.scrollHeight - root.clientHeight - root.scrollTop <= 1;
 }
 
-/**
- * 滚动监听
- */
-function watchScroll() {
-    document.addEventListener('scroll', function () {
-        if (!interactionOpen() && isScrollToEnd()) {
-            sendAction(Action.ScrollToEnd);
+// Only the automatic-reading tick can request a turn. A scroll event and the tick
+// used to race, repeatedly queuing Right before the new chapter started loading.
+let turn = null;
+let nextCheck = 0;
+function resetChapterTurn() {
+    turn = null;
+    nextCheck = 0;
+}
+
+function visible(el) {
+    return el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
+}
+
+function forwardButton() {
+    const candidates = document.querySelectorAll(
+        '.readerFooter_button, .readerFooter button, .readerFooter a, .readerFooter [role="button"]');
+    for (const el of candidates) {
+        if (!visible(el) || el.matches(':disabled,[disabled],[aria-disabled="true"],[hidden]')) continue;
+        const text = (el.innerText || '').trim() || el.getAttribute('aria-label') || el.title || '';
+        const label = text.replace(/\s+/g, '');
+        // A long chapter is split into multiple vertical pages with the same URL.
+        // Only match the reader footer, never the horizontal pager or purchase actions.
+        if (/^(?:进入)?下一?[页頁][>›»→]?$/.test(label)) return {button: el, kind: 'page'};
+        if (/^(?:进入)?下一(?:章|节|篇|回|卷)(?:[>›»→]|[:：].*)?$/.test(label)) {
+            return {button: el, kind: 'chapter'};
         }
-    });
+    }
+    return null;
 }
 
 /**
  * 切换下一章
  */
 function nextChapter() {
-    if (isPageLoading()) return;
-
-    let element = document.querySelector('.readerFooter_button');
-    if (element) {
-        // 下一章: 按下向右按键（按键码39）
-        updateState('正在切换下一章')
-        fireKeyEvent(39);
-    } else {
-        // 找不到下一章时，查看全文是否已结束
-        let done = document.querySelector('.readerFooter_ending');
-        if (done) {
+    // Revalidate after the asynchronous round trip to Qt. The reader may already
+    // have navigated, or the user might have opened the catalogue meanwhile.
+    if (isPageLoading() || interactionOpen() || !isScrollToEnd()) return;
+    const now = performance.now();
+    if (turn && turn.url !== location.href) return;
+    const forward = forwardButton();
+    if (!forward) {
+        if (visible(document.querySelector('.readerFooter_ending'))) {
+            if (turn && turn.done) return;
+            turn = {url: location.href, done: true};
             updateState('全书完.');
             sendAction(Action.ReadingFinished);
-            alert('全书完.')
+            alert('全书完.');
+        } else {
+            updateState('等待翻页按钮');
         }
+        return;
     }
-    Cache.HasSelection = false;
+    const {button, kind} = forward;
+    if (turn && !turn.done && turn.kind === 'page' &&
+        (kind !== turn.kind || (turn.loading && turn.button !== button))) {
+        // A short final page may fit without scrolling. Its new footer must not
+        // receive a retry meant for the previous page. Give it a fresh turn.
+        resetChapterTurn();
+        nextCheck = now + 1000;
+        return;
+    }
+    if (!turn) {
+        turn = {url: location.href, button, kind, started: now, fallback: false, loading: false};
+        nextCheck = now + 3000;
+        updateState(kind === 'page' ? '正在翻到下一页' : '正在切换下一章');
+        // The live reader handles its keyboard shortcut even when minimized. This
+        // dispatch stays within the page and never sends a key to another application.
+        fireKeyEvent(39);
+    } else if (!turn.done && !turn.loading && !turn.fallback && now - turn.started >= 3000 &&
+               turn.button === button) {
+        turn.fallback = true;
+        nextCheck = now + 6000;
+        button.click();
+    } else if (!turn.done && now - turn.started >= 9000) {
+        updateState('翻页未响应，请点击页底按钮或重新开启自动阅读');
+        nextCheck = now + 3000;
+    }
 }
 
 /**
@@ -228,7 +268,7 @@ function nextChapter() {
  * @return {boolean}
  */
 function isPageLoading() {
-    return document.querySelector('.readerChapterContentLoading') ? true : false;
+    return visible(document.querySelector('.readerChapterContentLoading'));
 }
 
 /**
@@ -237,6 +277,7 @@ function isPageLoading() {
  */
 function doScroll(offset_y = 0) {
     if (isPageLoading()) {
+        if (turn) turn.loading = true;
         updateState("页面加载中...");
         return;
     }
@@ -246,18 +287,26 @@ function doScroll(offset_y = 0) {
         return;
     }
 
+    if (turn && turn.url !== location.href) {
+        resetChapterTurn();
+        nextCheck = performance.now() + 1000;
+    }
     if (isScrollToEnd()) {
-        sendAction(Action.ScrollToEnd);
+        const now = performance.now();
+        if (now >= nextCheck) {
+            nextCheck = now + 500;
+            sendAction(Action.ScrollToEnd);
+        }
         return;
     }
 
-    const top = (document.documentElement.scrollTop || document.body.scrollTop) + offset_y;
+    resetChapterTurn();
+    const top = (document.scrollingElement || document.documentElement).scrollTop + offset_y;
     scroll({left: 0, top: top, behavior: 'auto'});
     updateState(`自动阅读中...`);
 }
 
-Object.assign(window, { changeTheme, exportNotes, nextChapter, doScroll });
-watchScroll();
+Object.assign(window, { changeTheme, exportNotes, nextChapter, doScroll, resetChapterTurn });
 watchSelection();
 Object.defineProperty(window, '__wxReaderPageInstalled', {value: true});
 })();

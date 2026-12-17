@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("WxReader CatalogFix")]
 [assembly: AssemblyProduct("WxReader")]
-[assembly: AssemblyVersion("2.0.2.4")]
+[assembly: AssemblyVersion("2.0.2.5")]
 internal static class WxReaderLauncher
 {
     [STAThread]

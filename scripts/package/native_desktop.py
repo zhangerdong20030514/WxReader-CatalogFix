@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "2.0.2.4"
+VERSION = "2.0.2.5"
 PRODUCT = "WxReader-CatalogFix-" + VERSION
 DEB_DEPENDS = (
     "libc6 (>= 2.39), libstdc++6, libnss3, libasound2t64 | libasound2, libglib2.0-0t64 | libglib2.0-0, "
