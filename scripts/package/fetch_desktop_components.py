@@ -7,7 +7,7 @@ import shutil
 import time
 import urllib.request
 
-MANIFEST = Path(__file__).with_name("native-components-2.0.2.2.json")
+MANIFEST = Path(__file__).with_name("native-components-2.0.2.4.json")
 
 
 def sha(path):

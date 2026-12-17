@@ -205,6 +205,8 @@ def mac_icon(repo):
 
 
 def build(cache, manifest, app_wheel, outdir, target, repo):
+    if manifest.get("qt") != "6.12.1" or manifest.get("pyside_webengine") != "6.12.1.140":
+        raise ValueError("Please refresh the Qt and WebEngine wheels with fetch_desktop_components.py")
     mac=target=="macos-dual"
     if mac:
         cpu_set={"x86_64","arm64"}
@@ -227,6 +229,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
     inputs=[manifest["interpreters"][key] for _,key in runtimes]+vendor
     local={a["name"]:checked_path(cache,a) for a in inputs}
     source_note={"python":manifest["cpython"],"qt":manifest["qt"],"target":target,
+                 "pyside_webengine":manifest["pyside_webengine"],
                  "inputs":inputs,"application_wheel_sha256":file_hash(app_wheel)}
     with Archive(pending,mac) as out:
         if mac:
@@ -234,7 +237,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
                 "CFBundleExecutable":"WxReader","CFBundleName":"WxReader","CFBundleDisplayName":"WxReader CatalogFix",
                 "CFBundleIdentifier":"io.github.zhangerdong20030514.wxreader-catalogfix","CFBundleVersion":"2.0.2.4",
                 "CFBundleShortVersionString":"2.0.2","CFBundlePackageType":"APPL",
-                "CFBundleIconFile":"WxReader.icns","LSMinimumSystemVersion":"13.0","NSHighResolutionCapable":True}))
+                "CFBundleIconFile":"WxReader.icns","LSMinimumSystemVersion":"14.0","NSHighResolutionCapable":True}))
             out.data(resources+"/WxReader.icns",mac_icon(repo))
             launcher = '#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -P "$(dirname "$0")/../Resources" && pwd)\ncase "$(uname -m)" in\n  arm64) cpu=arm64;;\n  x86_64) cpu=x86_64;;\n  *) echo "Unsupported macOS architecture" >&2; exit 2;;\nesac\nexec "$base/python-$cpu/bin/python3.12" -I -B "$base/launch.py" "$@"\n'
             out.data(archive_root+"/Contents/MacOS/WxReader",launcher,0o755)

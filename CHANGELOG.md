@@ -2,8 +2,9 @@
 
 ## WxReader CatalogFix 2.0.2.4（2026-12-17）
 
-- Windows x64便携版改用Qt WebEngine 6.140.0，内置Chromium 140.0.7339.264。「关于」会显示实际内核和安全补丁版本。
-- 登录、缓存和设置保存在程序旁的 `profile` 文件夹。首次启动时从旧版读取有效的阅读速度、步幅和快捷键模式，微信读书需要重新扫码。
+- Windows x64、macOS和Linux原生包统一升级到Qt WebEngine 6.140.0，内置Chromium 140.0.7339.264。「关于」会显示实际内核和安全补丁版本。
+- macOS支持Apple芯片和Intel，最低要求macOS 14。Linux提供x86_64和ARM64两种架构的DEB和tar.gz。Debian轻量版的内核随系统更新。
+- Windows 32位继续使用2.0.2.3。Windows x64便携版将登录、缓存和设置保存在程序旁的 `profile` 文件夹。首次启动时从旧版读取有效的阅读速度、步幅和快捷键模式，微信读书需要重新扫码。
 - 发布检查覆盖3,338项目录在加载期间的操作，以及最小化后滚动、跨章和继续阅读。
 
 ## WxReader CatalogFix 2.0.2.3（2026-12-07）
