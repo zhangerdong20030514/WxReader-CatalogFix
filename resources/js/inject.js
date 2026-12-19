@@ -230,7 +230,7 @@ function nextChapter() {
             turn = {url: location.href, done: true};
             updateState('全书完.');
             sendAction(Action.ReadingFinished);
-            alert('全书完.');
+            if (!window.wxReaderScheduled) alert('全书完.');
         } else {
             updateState('等待翻页按钮');
         }
@@ -306,7 +306,55 @@ function doScroll(offset_y = 0) {
     updateState(`自动阅读中...`);
 }
 
-Object.assign(window, { changeTheme, exportNotes, nextChapter, doScroll, resetChapterTurn });
+// Called from the isolated application world. Never return page text or login data.
+function timerState(scheduled) {
+    window.wxReaderScheduled = scheduled;
+    let state = 'ready';
+    if (!navigator.onLine) state = 'offline';
+    else if (Array.from(document.querySelectorAll('.readerTopBar_link,.readerTopBar_right button'))
+                     .some(el => /^(?:扫码|微信)?登录$/.test(el.textContent.trim())) ||
+             Array.from(document.querySelectorAll('.login_dialog,.wr_login_dialog,.loginDialog,.loginPanel,.wr_login_container,.login_qrcode,.wr_login_qrcode,.login_scan'))
+                  .some(visible)) state = 'login';
+    else if (/服务器过载|网页无法|访问异常/.test(document.title)) state = 'error';
+    else if (isPageLoading() || !document.querySelector('.readerChapterContent,.readerChapterContent_container,.readerFooter_button,.readerFooter_ending')) state = 'loading';
+    else if (Array.from(document.querySelectorAll('.reader_paywall,.reader_needPay_content,.readerChapterContent_needPay,.readerMemberCard')).some(visible)) state = 'blocked';
+    else if (interactionOpen()) state = 'interaction';
+    return JSON.stringify({state, y: window.scrollY, page: location.pathname + location.search});
+}
+
+// Use the same native table of contents and chapter clicks as the manual control.
+function openFirstChapter(openPanel) {
+    const panel = document.querySelector('.readerCatalog');
+    if (!panel || !panel.getClientRects().length) {
+        if (openPanel) {
+            const button = document.querySelector(".readerControls_item.catalog,button[title='目录'],button[aria-label='目录']");
+            if (button) button.click();
+        }
+        return 'wait';
+    }
+    let row;
+    const first = panel.querySelector('[data-wxr="first"]');
+    if (first) {
+        first.click();
+        row = panel.querySelector('[data-wxr-opening]');
+    } else {
+        const list = panel.querySelector('.readerCatalog_list');
+        if (!list || list.hasAttribute('data-wxr-catalog')) return 'wait';
+        const rows = Array.from(list.querySelectorAll('.readerCatalog_list_item'));
+        if (!rows.length || rows.length >= 300) return 'wait';
+        const cover = item => /^(扉页|封面|版权页|书名页|版权信息)$/.test(item.textContent.trim());
+        if (cover(rows[rows.length - 1]) && !cover(rows[0])) rows.reverse();
+        while (rows.length > 1 && cover(rows[0])) rows.shift();
+        if (rows.length > 1 && rows[0].querySelector('.readerCatalog_list_item_level_1') &&
+            rows[1].querySelector('.readerCatalog_list_item_level_2')) rows.shift();
+        row = rows[0];
+    }
+    if (!row) return 'wait';
+    (row.querySelector('.readerCatalog_list_item_title_text, .readerCatalog_list_item_title') || row).click();
+    return 'chosen';
+}
+
+Object.assign(window, { changeTheme, exportNotes, nextChapter, doScroll, resetChapterTurn, timerState, openFirstChapter });
 watchSelection();
 Object.defineProperty(window, '__wxReaderPageInstalled', {value: true});
 })();

@@ -15,6 +15,10 @@ class Config:
     # A portable build or offline self-test can choose its own profile.
     StoragePath = None
     CheckOrigin = None
+    Schedules = False
+    PortableLauncher = None
+    ScheduledLaunch = False
+    LaunchUrl = ""
 
     # 应用配置文件名称
     AppConfig = 'WxReader.json'

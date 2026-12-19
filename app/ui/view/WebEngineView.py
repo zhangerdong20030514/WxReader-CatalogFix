@@ -2,7 +2,7 @@
 import json
 from os.path import join
 
-from PySide6.QtCore import QCoreApplication, QFile, QIODevice, QObject, Qt, QUrl, Slot
+from PySide6.QtCore import QCoreApplication, QFile, QIODevice, Qt
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineCore import (
     QWebEnginePage, QWebEngineProfile, QWebEngineScript, qWebEngineChromiumSecurityPatchVersion,
@@ -15,10 +15,7 @@ from conf.ResMap import ResMap
 from conf.Config import Config
 from helper.Cmm import Cmm
 from helper.ReaderResources import catalogue_source
-from helper.Preferences import UserKey, gPreferences
-from helper.Signals import gSignals
-from ui.model.CefModel import CefModel
-from ui.view.ReaderCommands import ReaderCommands
+from ui.view.WebReader import PageBridge, WebReader
 
 WORLD = QWebEngineScript.ScriptWorldId.ApplicationWorld.value
 
@@ -29,33 +26,6 @@ def engine_versions():
         "chromium": qWebEngineChromiumVersion(),
         "chromium_security": qWebEngineChromiumSecurityPatchVersion(),
     }
-
-
-class PageBridge(QObject):
-    def __init__(self, view):
-        super().__init__(view)
-        self.view = view
-
-    @Slot()
-    def installed(self):
-        if self.view.on_weread():
-            self.view.is_ready = True
-
-    @Slot(str)
-    def status(self, value):
-        if self.view.on_weread():
-            self.view.updateState(value)
-
-    @Slot(int)
-    def action(self, value):
-        if self.view.isReading() and self.view.scrollable():
-            self.view.sendAction(value)
-
-    @Slot(str, str)
-    def notes(self, title, content):
-        if self.view.isReading() and self.view.export_requested:
-            self.view.export_requested = False
-            self.view.savedNotes(title, content)
 
 
 def reader_script():
@@ -90,13 +60,10 @@ def reader_script():
     return script
 
 
-class WebEngineView(QWidget, ReaderCommands):
+class WebEngineView(QWidget, WebReader):
     def __init__(self, host):
         super().__init__(host)
-        self.is_ready = False
-        self.export_requested = False
-        self._scroll_pending = None
-        self._closing = False
+        self.initialize_reader()
         self.web = QWebEngineView(self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -121,13 +88,7 @@ class WebEngineView(QWidget, ReaderCommands):
         page.setWebChannel(self.channel, WORLD)
         page.scripts().insert(reader_script())
         page.newWindowRequested.connect(self._open_popup)
-        self.web.loadStarted.connect(self._navigation_started)
-        self.web.urlChanged.connect(lambda _: gSignals.cef_update_state.emit())
-        self.web.loadFinished.connect(self._navigation_finished)
-        address = gPreferences.get(UserKey.Reader.LatestUrl) or CefModel.HOME_PAGE
-        if address.startswith("chrome-error:"):
-            address = CefModel.HOME_PAGE
-        self.web.setUrl(QUrl(address))
+        self.connect_reader()
 
     def _open_popup(self, request):
         if not request.isUserInitiated():
@@ -142,69 +103,3 @@ class WebEngineView(QWidget, ReaderCommands):
         request.openIn(page)
         popup.resize(600, 640)
         popup.show()
-
-    def _navigation_started(self):
-        self.is_ready = False
-        self.export_requested = False
-        self._scroll_pending = None
-        gSignals.cef_load_start.emit()
-
-    def _navigation_finished(self, ok):
-        if not ok:
-            self.is_ready = False
-        gSignals.cef_load_finished.emit()
-
-    def on_weread(self):
-        if self._closing:
-            return False
-        url = self.web.url()
-        if Config.CheckOrigin:
-            origin = QUrl(Config.CheckOrigin)
-            return url.scheme() == origin.scheme() and url.host() == origin.host() and url.port() == origin.port()
-        return (url.scheme() == "https" and url.host() == "weread.qq.com" and
-                url.port(-1) in (-1, 443))
-
-    def url(self):
-        return self.web.url().toString()
-
-    def isReading(self):
-        return self.on_weread() and self.web.url().path().startswith("/web/reader/")
-
-    def doAuto(self):
-        if self.isReading() and self.is_ready and self.scrollable():
-            self.executeFunction("resetChapterTurn")
-        super().doAuto()
-
-    def executeFunction(self, name, *args):
-        if self._closing or not self.on_weread():
-            return
-        js = "(typeof window[%s] === 'function') && window[%s](%s)" % (
-            json.dumps(name), json.dumps(name), ", ".join(json.dumps(a) for a in args))
-        if name == CefModel.JsMethod.ExportNotes:
-            self.export_requested = True
-        if name != CefModel.JsMethod.DoScroll:
-            self.web.page().runJavaScript(js, WORLD)
-            return
-        if self._scroll_pending is not None:
-            return
-        token = object()
-        self._scroll_pending = token
-        def completed(*_):
-            if self._scroll_pending is token:
-                self._scroll_pending = None
-        self.web.page().runJavaScript(js, WORLD, completed)
-
-    def doBackHome(self):
-        self.web.setUrl(QUrl(CefModel.HOME_PAGE))
-
-    def doReload(self):
-        self.web.reload()
-
-    def quit(self):
-        if self._closing:
-            return
-        if self.on_weread():
-            gPreferences.set(UserKey.Reader.LatestUrl, self.url())
-        self._closing = True
-        self._scroll_pending = None
-        self.web.stop()

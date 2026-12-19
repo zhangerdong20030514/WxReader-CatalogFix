@@ -1,10 +1,10 @@
-"""Windows x64 WebEngine launcher with a profile beside the unpacked app."""
+"""Windows portable launcher. Each unpacked copy owns its local profile."""
 import json
+import os
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import QLockFile
-from PySide6.QtWidgets import QApplication, QMessageBox
+from qt_compat import QApplication, QMessageBox, QtCore, USE_WEBVIEW2
 
 from Application import main as run_desktop
 from conf.Config import Config
@@ -29,38 +29,73 @@ def copy_reading_preferences(source):
 
 
 def profile_error(message):
+    if "--scheduled" in sys.argv:
+        return 1
     app = QApplication([])
     QMessageBox.warning(None, "WxReader CatalogFix", message)
     return 1
 
 
+def profile_path(launcher):
+    if not launcher:
+        return Path(Cmm.appStorageAt())
+    marker = launcher.parent / "installed.arch"
+    if marker.is_file():
+        arch = marker.read_text(encoding="ascii").strip()
+        if arch in ("x86", "x64", "arm64"):
+            return Path(os.environ["LOCALAPPDATA"])/Config.AppName/"Profiles"/arch
+    return launcher.parent / "profile"
+
+
+def remove_startup(profile):
+    """The per-user uninstaller stops only its own schedule and preserves all user data."""
+    from helper.DesktopPlan import save_plan
+    from helper.ReadingPlan import Plan
+    from dataclasses import replace
+    if not profile.is_dir():
+        return 0
+    lock = QtCore.QLockFile(str(profile/"WxReader.lock"))
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(0):
+        return 3
+    try:
+        path = profile/"timer.json"
+        plan = Plan.load(path)
+        if plan.startup:
+            save_plan(path, plan, replace(plan, startup=False))
+        return 0
+    except (OSError, ValueError, TypeError):
+        return 4
+    finally:
+        lock.unlock()
+
+
 def main():
-    # The host architecture can be ARM64 even when this process is emulated x64.
-    if sys.platform != "win32" or sys.maxsize <= 2**32:
-        raise SystemExit("Use a 64-bit Windows Python runtime.")
+    if sys.platform != "win32":
+        raise SystemExit("Use the Windows runtime.")
     legacy_config = Path(Cmm.appConfigAt())
     Config.AppName = "WxReader-CatalogFix"
-    Config.AppTitleSuffix = " · WebEngine"
-    if "--smoke-test" in sys.argv:
+    Config.AppTitleSuffix = " · WebView2 (x86)" if USE_WEBVIEW2 else " · WebEngine"
+    executable = Path(sys.executable).resolve()
+    if getattr(sys, "frozen", False):
+        Config.PortableLauncher = executable
+    elif USE_WEBVIEW2 and executable.parent.name.lower() == "runtime":
+        Config.PortableLauncher = executable.parent.parent / "WxReader.exe"
+    profile = profile_path(Config.PortableLauncher)
+    if "--remove-startup" in sys.argv:
+        return remove_startup(profile)
+    if any(flag in sys.argv for flag in ("--smoke-test", "--timer-smoke-test", "--plan-check")):
         return run_desktop(test_background=True)
-
-    profile = (Path(sys.executable).resolve().parent / "profile"
-               if getattr(sys, "frozen", False) else Path(Cmm.appStorageAt()))
+    if "--scheduled" in sys.argv and not (profile / "timer.json").is_file():
+        return 0
     try:
         profile.mkdir(parents=True, exist_ok=True)
     except OSError:
         return profile_error("请把整个便携包解压到可写入的文件夹后再启动。")
     Config.StoragePath = str(profile)
-    lock = QLockFile(str(profile / "WxReader.lock"))
-    lock.setStaleLockTime(0)
-    if not lock.tryLock(0):
-        return profile_error("阅读器已打开，或当前文件夹的资料无法写入。")
-    try:
-        if not Path(Cmm.appConfigAt()).exists():
-            copy_reading_preferences(legacy_config)
-        return run_desktop()
-    finally:
-        lock.unlock()
+    if not Path(Cmm.appConfigAt()).exists():
+        copy_reading_preferences(legacy_config)
+    return run_desktop()
 
 
 if __name__ == "__main__":

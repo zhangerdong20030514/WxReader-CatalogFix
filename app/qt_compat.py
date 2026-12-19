@@ -4,13 +4,14 @@ import sys
 
 # The upstream Windows wheel contains CEF Python bindings through CPython 3.7.
 USE_CEF = sys.platform == "win32" and sys.version_info[:2] == (3, 7)
-QT5 = USE_CEF and struct.calcsize("P") == 4
+USE_WEBVIEW2 = sys.platform == "win32" and struct.calcsize("P") == 4 and not USE_CEF
+QT5 = sys.platform == "win32" and struct.calcsize("P") == 4
 
 if QT5:
-    from PySide2 import QtCore, QtGui, QtWidgets
+    from PySide2 import QtCore, QtGui, QtWidgets, QtNetwork
     from PySide2.QtWidgets import QAction
 else:
-    from PySide6 import QtCore, QtGui, QtWidgets
+    from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork
     from PySide6.QtGui import QAction
 
 QCoreApplication = QtCore.QCoreApplication
@@ -23,6 +24,24 @@ QStandardPaths = QtCore.QStandardPaths
 QTimer = QtCore.QTimer
 Qt = QtCore.Qt
 Signal = QtCore.Signal
+Slot = QtCore.Slot
+QTime = QtCore.QTime
+QUrl = QtCore.QUrl
+QRectF = QtCore.QRectF
+QLocalServer = QtNetwork.QLocalServer
+QLocalSocket = QtNetwork.QLocalSocket
+QPainter = QtGui.QPainter
+QPen = QtGui.QPen
+QCheckBox = QtWidgets.QCheckBox
+QFrame = QtWidgets.QFrame
+QListWidget = QtWidgets.QListWidget
+QProgressBar = QtWidgets.QProgressBar
+QScrollArea = QtWidgets.QScrollArea
+QSizePolicy = QtWidgets.QSizePolicy
+QHBoxLayout = QtWidgets.QHBoxLayout
+QMessageBox = QtWidgets.QMessageBox
+QTabWidget = QtWidgets.QTabWidget
+QTimeEdit = QtWidgets.QTimeEdit
 QColor = QtGui.QColor
 QFont = QtGui.QFont
 QIcon = QtGui.QIcon

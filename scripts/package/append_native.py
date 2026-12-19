@@ -20,8 +20,7 @@ def release_files(repo, tag):
 
 
 def check_source(repo, tag):
-    base, revision = VERSION.rsplit(".", 1)
-    if tag != f"v{base}-catalogfix.{revision}":
+    if tag != "v" + VERSION:
         raise ValueError("The release tag does not match the package version")
     # A packaging-only update may follow a Windows release. The application and
     # embedded assets must still match the tagged version byte for byte.
@@ -44,15 +43,23 @@ def checked_files(directory):
             if report["platform"] != platform or report["arch"] != arch:
                 raise ValueError("Mismatched build report for " + target)
             if system == "macos":
-                names = {f"{PRODUCT}-macOS-{arch}.{ext}" for ext in ("dmg", "app.zip")}
+                names = {f"{PRODUCT}-macOS-{arch}.{ext}" for ext in ("dmg", "app.zip", "pkg")}
                 other = "app_zip"
             else:
                 names = {f"{PRODUCT}-Linux-{arch}.tar.gz", f"wxreader-catalogfix_{VERSION}_{deb_arch}.deb"}
                 other = "tar"
             if set(report["assets"]) != names:
                 raise ValueError("Unexpected package names for " + target)
-            for result in (report["smoke"], report["smoke"][other]):
+            results = [report["smoke"], report["smoke"][other]]
+            install = report["smoke"]["pkg" if system=="macos" else "deb"]
+            if not (install["installed"] and install["removed"]):
+                raise ValueError("Installer verification missing for "+target)
+            if system == "macos":
+                results.append(install["runtime"])
+            for result in results:
                 if not (result["ok"] and result["system"] == platform and result["chromium"] == "140.0.7339.264"
+                        and result["timer"]["next_page"] and result["timer"]["next_chapter"]
+                        and result["timer"]["final"]=="done" and result["plan"]["default_off"]
                         and result["window_minimized"] and result["background_chapter"] == 2):
                     raise ValueError("Missing package test for " + target)
             for name in sorted(names):

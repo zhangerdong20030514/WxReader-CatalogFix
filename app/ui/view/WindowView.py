@@ -8,7 +8,7 @@
 """
 from typing import Optional
 
-from qt_compat import Qt, QTimer, USE_CEF, exec_qt
+from qt_compat import Qt, QTimer, USE_CEF, USE_WEBVIEW2, exec_qt
 from qt_compat import (
     QLabel,
     QMainWindow,
@@ -19,6 +19,7 @@ from qt_compat import (
 )
 
 from conf.Lang import LanguageKeys
+from conf.Config import Config
 from conf.Menus import MainToolbar, MainTray
 from conf.ResMap import ResMap
 from conf.Views import Views
@@ -31,6 +32,8 @@ from helper.Signals import gSignals
 from ui.model.CefModel import CefModel
 if USE_CEF:
     from ui.view.CefView import CefView as BrowserView
+elif USE_WEBVIEW2:
+    from ui.view.EdgeView import EdgeView as BrowserView
 else:
     from ui.view.WebEngineView import WebEngineView as BrowserView
 from ui.view.NoticeView import NoticeView, ContentFillType
@@ -67,6 +70,11 @@ class _View(ViewDelegate):
         self.ui_act_auto = self.addToolbarAction(MainToolbar.ActionAuto)
         self.ui_act_screen = self.addToolbarAction(MainToolbar.ActionFullscreen)
         self.ui_act_profile = self.addToolbarAction(MainToolbar.ActionProfile)
+        if Config.Schedules:
+            from ui.view.TimerDialog import clock_icon
+            self.ui_act_timer = self.ui_tool_bar.addAction(clock_icon(), "定时")
+            self.ui_act_timer.setToolTip("阅读计划与本周进度")
+            self.ui_act_timer.triggered.connect(self.view.onTimerOptions)
         self.ui_act_speed_dw = self.addToolbarAction(MainToolbar.ActionSpeedDw)
         self.ui_act_speed_up = self.addToolbarAction(MainToolbar.ActionSpeedUp)
         self.ui_act_quit = self.addToolbarAction(MainToolbar.ActionQuit)
@@ -93,6 +101,13 @@ class _View(ViewDelegate):
         self.ui_edit_url.setReadOnly(True)
         self.ui_edit_url.setStyleSheet("QLineEdit { border: none; background-color: #f0f0f0;}")
         self.ui_lab_speed = QLabel('')
+        if Config.Schedules:
+            self.ui_timer_button = QPushButton("定时")
+            self.ui_timer_button.clicked.connect(self.view.onTimerOptions)
+            self.ui_timer_button.setStyleSheet("QPushButton{min-height:18px;min-width:40px;"
+                                               "font-size:12px;color:#1e588a;background:#ecf5ff;"
+                                               "border:none;padding:1px 6px;border-radius:3px;}")
+            self.ui_status_bar.addPermanentWidget(self.ui_timer_button)
         self.ui_status_bar.addPermanentWidget(self.ui_lab_status, 1)
         self.ui_status_bar.addPermanentWidget(self.ui_edit_url, 8)
         self.ui_status_bar.addPermanentWidget(self.ui_lab_speed, 1)
@@ -132,6 +147,7 @@ class WindowView(QMainWindow):
 
         self.timer_cef: Optional[QTimer] = None
         self.timer_reading: Optional[QTimer] = None
+        self.planner = None
         self.view = _View(self, Views.Main, UserKey.General.WinRect)
 
         self.setupUi()
@@ -177,6 +193,9 @@ class WindowView(QMainWindow):
 
     def onBookFinished(self):
         """全书完"""
+        if self.planner and self.planner.active:
+            self.planner.end_of_book()
+            return
         self.view.ui_act_auto.setChecked(False)
         self.view.stateful_act_auto.onChanged()
         self.activateWindow()
@@ -194,7 +213,8 @@ class WindowView(QMainWindow):
 
     def refreshSpeed(self):
         """刷新状态栏阅读速度"""
-        speed = gPreferences.get(UserKey.Reader.Speed)
+        speed = (self.view.ui_cef.speed() if self.planner and self.planner.active
+                 else gPreferences.get(UserKey.Reader.Speed))
         self.view.ui_lab_speed.setText(I18n.text(LanguageKeys.tips_speed).format(speed))
 
     def nativeEvent(self, event_type, message):
@@ -237,6 +257,8 @@ class WindowView(QMainWindow):
 
     def closeEvent(self, event):
         """关闭事件：停止定时器、关闭 CEF、保存数据"""
+        if self.planner:
+            self.planner.close()
         self.stopCef()
         self.view.closeEvent(event)
         super(WindowView, self).closeEvent(event)
@@ -251,6 +273,9 @@ class WindowView(QMainWindow):
         if reason in (QSystemTrayIcon.ActivationReason.DoubleClick,
                       QSystemTrayIcon.ActivationReason.MiddleClick,
                       QSystemTrayIcon.ActivationReason.Trigger):
+            if self.planner:
+                self.planner.restore()
+                return
             self.activateWindow()
             if self.isFullScreen():
                 self.showFullScreen()
@@ -283,6 +308,9 @@ class WindowView(QMainWindow):
 
     def onToolbarSetAuto(self):
         """切换自动阅读"""
+        if self.planner and self.planner.active:
+            self.planner.pause(not self.view.ui_act_auto.isChecked())
+            return
         self.view.stateful_act_auto.onChanged()
         self.view.ui_cef.doAuto()
         if not self.view.ui_act_auto.isChecked():
@@ -297,12 +325,18 @@ class WindowView(QMainWindow):
 
     def onToolbarSpeedUp(self):
         """提高速度"""
+        if self.planner and self.planner.active:
+            self.planner.speed_step(1)
+            return
         self.view.stateful_act_speed_up.onChanged()
         self.view.ui_cef.doSpeed()
         self.refreshSpeed()
 
     def onToolbarSpeedDown(self):
         """降低速度"""
+        if self.planner and self.planner.active:
+            self.planner.speed_step(-1)
+            return
         self.view.stateful_act_speed_dw.onChanged()
         self.view.ui_cef.doSpeed()
         self.refreshSpeed()
@@ -331,10 +365,13 @@ class WindowView(QMainWindow):
         """打开关于视图"""
         content = Cmm.readFile(ResMap.html_about)
         if not USE_CEF:
-            from ui.view.WebEngineView import engine_versions
+            from ui.view.WebReader import engine_versions
             versions = engine_versions()
-            detail = ("<p>Qt WebEngine {webengine}<br>Chromium {chromium}"
-                      "<br>Chromium安全补丁版本 {chromium_security}</p>").format(**versions)
+            if USE_WEBVIEW2:
+                detail = "<p>Microsoft Edge WebView2 · x86<br>运行时 " + versions["webview2"] + "</p>"
+            else:
+                detail = ("<p>Qt WebEngine {webengine}<br>Chromium {chromium}"
+                          "<br>Chromium安全补丁版本 {chromium_security}</p>").format(**versions)
             content = content.replace("</body>", detail + "</body>")
         exec_qt(NoticeView(Views.About,
                    UserKey.About.WinRect,
@@ -342,6 +379,10 @@ class WindowView(QMainWindow):
                    content,
                    ContentFillType.Html
                    ))
+
+    def onTimerOptions(self):
+        if self.planner:
+            self.planner.settings()
 
     @staticmethod
     def onToolbarProfile():

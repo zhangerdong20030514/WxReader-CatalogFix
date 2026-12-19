@@ -1,0 +1,42 @@
+{
+  "PySide2": {
+    "filename": "PySide2-5.15.2.1-5.15.2-cp35.cp36.cp37.cp38.cp39.cp310-none-win32.whl",
+    "sha256": "439509e53cfe05abbf9a99422a2cbad086408b0f9bf5e6f642ff1b13b1f8b055",
+    "url": "https://files.pythonhosted.org/packages/c9/ae/a8c2b9d7b19a787a9f96ddead3f38e4e7b041ec7ae901953dfa7a2fe2fff/PySide2-5.15.2.1-5.15.2-cp35.cp36.cp37.cp38.cp39.cp310-none-win32.whl"
+  },
+  "cffi": {
+    "filename": "cffi-1.17.1-cp310-cp310-win32.whl",
+    "sha256": "c9c3d058ebabb74db66e431095118094d06abf53284d9c81f27300d0e0d8bc7c",
+    "url": "https://files.pythonhosted.org/packages/f8/fe/4d41c2f200c4a457933dbd98d3cf4e911870877bd94d9656cc0fcb390681/cffi-1.17.1-cp310-cp310-win32.whl"
+  },
+  "clr_loader": {
+    "filename": "clr_loader-0.2.9-py3-none-any.whl",
+    "sha256": "7ef4f1280a5d3a4e19a8b21901b5fd804e104a1c40d755bcca0a4f694cb1b726",
+    "url": "https://files.pythonhosted.org/packages/b4/ba/7d6e6bdeee4e218a35a78b00f6fae24ef5b475dde293baffff30b92a67ff/clr_loader-0.2.9-py3-none-any.whl"
+  },
+  "pycparser": {
+    "filename": "pycparser-2.22-py3-none-any.whl",
+    "sha256": "c3702b6d3dd8c7abc1afa565d7e63d53a1d0bd86cdc24edd75470f4de499cfcc",
+    "url": "https://files.pythonhosted.org/packages/13/a3/a812df4e2dd5696d1f351d58b8fe16a405b234ad2886a0dab9183fb78109/pycparser-2.22-py3-none-any.whl"
+  },
+  "python": {
+    "filename": "python-3.10.11-embed-win32.zip",
+    "sha256": "0987a9d85ccf1ba17c3dbdcadc39835f183843604da18c9af4bd677dc84adf7d",
+    "url": "https://www.python.org/ftp/python/3.10.11/python-3.10.11-embed-win32.zip"
+  },
+  "pythonnet": {
+    "filename": "pythonnet-3.0.5-py3-none-any.whl",
+    "sha256": "f6702d694d5d5b163c9f3f5cc34e0bed8d6857150237fae411fefb883a656d20",
+    "url": "https://files.pythonhosted.org/packages/cd/f1/bfb6811df4745f92f14c47a29e50e89a36b1533130fcc56452d4660bd2d6/pythonnet-3.0.5-py3-none-any.whl"
+  },
+  "shiboken2": {
+    "filename": "shiboken2-5.15.2.1-5.15.2-cp35.cp36.cp37.cp38.cp39.cp310-none-win32.whl",
+    "sha256": "eb0da44b6fa60c6bd317b8f219e500595e94e0322b33ec5b4e9f406bedaee555",
+    "url": "https://files.pythonhosted.org/packages/51/f7/3c34aca909dc844690d4900d9e51b2241faa8c777fd622bead5baeb454d1/shiboken2-5.15.2.1-5.15.2-cp35.cp36.cp37.cp38.cp39.cp310-none-win32.whl"
+  },
+  "webview2": {
+    "filename": "microsoft.web.webview2.1.0.4402.50.nupkg",
+    "sha256": "ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b",
+    "url": "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.4402.50/microsoft.web.webview2.1.0.4402.50.nupkg"
+  }
+}

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Release or draft containing the packages, or the base tag for a source check
+        description: Release or draft, or HEAD to test the checked-out Debian source
         required: true
         type: string
       windows_x64_only:
@@ -94,10 +94,10 @@ jobs:
           FROM_SOURCE: ${{ inputs.system_from_source }}
         run: |
           set -eu
-          [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9.-]*$ ]]
+          [[ "$RELEASE_TAG" =~ ^v[0-9][A-Za-z0-9.-]*$ || ( "$FROM_SOURCE" == true && "$RELEASE_TAG" == HEAD ) ]]
           mkdir -p "$RUNNER_TEMP/wx-deb" "$RUNNER_TEMP/wx-deb-report"
           if [[ "$FROM_SOURCE" == true ]]; then
-            git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- app resources
+            if [[ "$RELEASE_TAG" != HEAD ]]; then git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- app resources; fi
             python3 scripts/package/debian_system.py --out "$RUNNER_TEMP/wx-deb"
           else
             gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'wxreader-catalogfix-system_*_all.deb' --dir "$RUNNER_TEMP/wx-deb"
@@ -108,7 +108,7 @@ jobs:
           docker build --tag wxreader-system-check -f - "$RUNNER_TEMP/wx-deb" <<'DOCKERFILE'
           FROM debian:13-slim
           COPY *.deb /pkg/
-          RUN apt-get -o Acquire::Retries=2 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /pkg/*.deb xvfb xauth util-linux passwd libgl1-mesa-dri && useradd -m tester
+          RUN apt-get -o Acquire::Retries=2 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /pkg/*.deb xvfb xauth openbox util-linux passwd libgl1-mesa-dri && useradd -m tester
           USER tester
           DOCKERFILE
           # The installed package only sees an offline fixture, loopback and a writable report folder.
@@ -123,10 +123,22 @@ jobs:
               export QTWEBENGINE_DISABLE_SANDBOX=1
               echo "Docker blocks user namespaces. The offline GUI test ran without the inner Chromium sandbox." > /evidence/isolation.txt
             fi
-            WXREADER_SMOKE_REPORT=/evidence/gui.json LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a wxreader-catalogfix-system --smoke-test
+            export LIBGL_ALWAYS_SOFTWARE=1
+            xvfb-run -a -s "-screen 0 1280x800x24" /bin/sh -ec "
+              openbox --sm-disable &
+              sleep 1
+              WXREADER_SMOKE_REPORT=/evidence/gui.json wxreader-catalogfix-system --smoke-test
+              WXREADER_SMOKE_REPORT=/evidence/plan.json wxreader-catalogfix-system --plan-check
+              WXREADER_SMOKE_REPORT=/evidence/timer.json wxreader-catalogfix-system --timer-smoke-test
+            "
             python3 -c "import json; report=json.load(open(\"/evidence/gui.json\")); assert report[\"ok\"] and report[\"rows\"] == 3338 and report[\"reverse\"] and report[\"clean\"]"
             sha256sum /pkg/*.deb > /evidence/package.sha256
           '
+          docker run --rm --user root --network=none wxreader-system-check /bin/sh -ec '
+            dpkg --remove wxreader-catalogfix-system
+            test ! -e /usr/bin/wxreader-catalogfix-system
+          '
+          echo "uninstall passed in a clean container from the installed image" > "$RUNNER_TEMP/wx-deb-report/removal.txt"
           if [[ "$FROM_SOURCE" == true ]]; then
             cp "${files[0]}" "$RUNNER_TEMP/wx-deb-report/"
           fi

@@ -6,13 +6,13 @@ on:
         description: Desktop target
         type: choice
         default: all
-        options: [all, macos-arm64, macos-x86_64, linux-x86_64, linux-arm64]
+        options: [all, all-desktop, windows, windows-x64, windows-x86, windows-arm64, macos-arm64, macos-x86_64, linux-x86_64, linux-arm64]
       draft_tag:
         description: Optional existing draft Release tag for tested assets
         type: string
         required: false
       append_tag:
-        description: Optional published tag to receive all eight native downloads after verification
+        description: Optional published tag to receive all ten macOS and Linux downloads after verification
         type: string
         required: false
 
@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
+      windows: ${{ steps.select.outputs.windows }}
     steps:
       - id: select
         env:
@@ -42,14 +43,35 @@ jobs:
               {"key":"linux-x86_64", "runner":"ubuntu-24.04", "arch":"x86_64", "python_arch":"x64"},
               {"key":"linux-arm64", "runner":"ubuntu-24.04-arm", "arch":"arm64", "python_arch":"arm64"},
           ]
-          selected = [t for t in targets if os.environ["TARGET"] in ("all", t["key"])]
-          assert selected
+          selected = [t for t in targets if os.environ["TARGET"] in ("all", "all-desktop", t["key"])]
+          windows = [{"arch":a, "runner":"windows-11-arm" if a=="arm64" else "windows-2025"}
+                     for a in ("x64","x86","arm64")
+                     if os.environ["TARGET"] in ("windows","all-desktop","windows-"+a)]
+          assert selected or windows
           with open(os.environ["GITHUB_OUTPUT"],"a") as out:
               print("matrix="+json.dumps({"include":selected}),file=out)
+              print("windows="+json.dumps({"include":windows}),file=out)
           PY
+
+  windows:
+    needs: plan
+    if: startsWith(inputs.target, 'windows') || inputs.target == 'all-desktop'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.windows) }}
+    permissions:
+      actions: read
+      contents: write
+    name: windows-${{ matrix.arch }}
+    uses: ./.github/workflows/windows-bundles.yml
+    with:
+      arch: ${{ matrix.arch }}
+      runner: ${{ matrix.runner }}
+      draft_tag: ${{ inputs.draft_tag || '' }}
 
   native:
     needs: plan
+    if: ${{ !startsWith(inputs.target, 'windows') }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -85,16 +107,17 @@ jobs:
       - name: Build and test the actual download
         env:
           ARCH: ${{ matrix.arch }}
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             xvfb-run -a -s '-screen 0 1280x800x24' bash -ec '
               openbox --sm-disable &
               wm=$!
               trap "kill $wm 2>/dev/null || true" EXIT
-              python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+              python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release" --install-test
             '
           else
-            python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release"
+            python scripts/package/native_desktop.py --arch "$ARCH" --out "$RUNNER_TEMP/wxreader-release" --install-test
           fi
       - name: Save verification report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

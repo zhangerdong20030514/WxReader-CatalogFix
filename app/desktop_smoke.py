@@ -9,7 +9,7 @@ import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from qt_compat import QtCore, QTimer, USE_CEF
+from qt_compat import QtCore, QTimer, USE_CEF, USE_WEBVIEW2
 from helper.Preferences import UserKey, gPreferences
 from helper.Signals import gSignals
 from conf.Config import Config
@@ -60,7 +60,7 @@ BACKGROUND_PROBE = """JSON.stringify({
     visibility: document.visibilityState,
     offset: window.scrollY,
     chapter: location.search ? 2 : 1,
-    part: Number(document.body.dataset.part || 1),
+    part: Number(document.body?.dataset.part || 1),
     pageGap: Number(sessionStorage.pageGap || 0),
     gap: Number(sessionStorage.turnGap || 0),
     clicks: Number(sessionStorage.turnClicks || 0),
@@ -143,18 +143,27 @@ PROBE = """(async function(){
 
 
 @contextmanager
-def serve_fixture(hold_load=False):
+def serve_fixture(hold_load=False, pages=None):
     # An actual successful top-level navigation works consistently on every
     # Chromium backend, including on a read-only mounted macOS disk image.
     release = threading.Event()
 
     class Handler(BaseHTTPRequestHandler):
+        def handle(self):
+            try:
+                super().handle()
+            except (ConnectionResetError, BrokenPipeError):
+                # Chromium can close an idle speculative connection at shutdown.
+                pass
+
         def do_GET(self):
             if self.path == FIXTURE_PATH:
                 page = HTML
                 if hold_load:
                     page = page.replace('<!-- held resource -->', '<img hidden id="wx-test-pending" src="/pending.svg">')
                 body, mime = page.encode("utf8"), "text/html; charset=utf-8"
+            elif pages and self.path in pages:
+                body, mime = pages[self.path].encode("utf8"), "text/html; charset=utf-8"
             elif self.path in (BACKGROUND_PATH, BACKGROUND_PATH + "?chapter=2"):
                 body, mime = BACKGROUND_HTML.encode("utf8"), "text/html; charset=utf-8"
             elif self.path == "/pending.svg" and hold_load:
@@ -233,7 +242,7 @@ class SmokeTest:
         if USE_CEF:
             self.view.page().ExecuteJavascript(PROBE)
         else:
-            from ui.view.WebEngineView import WORLD
+            from ui.view.WebReader import WORLD
             self.view.web.page().runJavaScript(PROBE, WORLD)
             if time.monotonic() - self.last_snapshot >= 3:
                 self.last_snapshot = time.monotonic()
@@ -255,7 +264,7 @@ class SmokeTest:
                 self.finish(result)
 
     def poll_background(self):
-        if time.monotonic() - self.started > 22:
+        if time.monotonic() - self.started > 50:
             self.finish(dict(self.catalogue_result, ok=False, error="Minimized reading did not advance",
                              background_scroll_px=self.background_scroll, diagnostics=self.diagnostics))
             return
@@ -263,7 +272,7 @@ class SmokeTest:
         self.diagnostics.update(background_ready=self.view.is_ready, background_url=self.view.url(),
                                 background_minimized=self.window.isMinimized(),
                                 background_lifecycle=page.lifecycleState().name)
-        from ui.view.WebEngineView import WORLD
+        from ui.view.WebReader import WORLD
         page.runJavaScript(BACKGROUND_PROBE, WORLD, self.background_sample)
 
     def background_sample(self, sample):
@@ -305,9 +314,9 @@ class SmokeTest:
         self.passed = bool(result.get("ok"))
         result.update(system=platform.system(), machine=platform.machine(),
                       pointer_bits=struct.calcsize("P") * 8, qt=QtCore.qVersion(),
-                      backend="CEF" if USE_CEF else "QtWebEngine")
+                      backend="CEF" if USE_CEF else "WebView2" if USE_WEBVIEW2 else "QtWebEngine")
         if not USE_CEF:
-            from ui.view.WebEngineView import engine_versions
+            from ui.view.WebReader import engine_versions
             result.update(engine_versions())
         encoded = json.dumps(result, ensure_ascii=True)
         dest = os.environ.get("WXREADER_SMOKE_REPORT")

@@ -40,6 +40,7 @@ def version_file(work):
     )
 
     number = tuple(int(n) for n in VERSION.split("."))
+    number = number + (0,) * (4 - len(number))
     values = {
         "FileDescription": "WxReader CatalogFix",
         "FileVersion": VERSION,
@@ -58,9 +59,10 @@ def version_file(work):
     return path
 
 
-def build(output):
-    if sys.platform != "win32" or pe_machine(Path(sys.executable)) != 0x8664:
-        raise SystemExit("The WebEngine builder requires Windows x64 Python.")
+def build(output, arch="x64"):
+    expected = {"x64":0x8664, "arm64":0xaa64}[arch]
+    if sys.platform != "win32" or pe_machine(Path(sys.executable)) != expected:
+        raise SystemExit("The WebEngine builder requires a matching Windows Python.")
     output.mkdir(parents=True, exist_ok=True)
     app = output / NAME
     if app.exists():
@@ -73,27 +75,26 @@ def build(output):
             "--windowed", "--name", NAME, "--log-level", "WARN",
             "--icon", ROOT / "resources/icon/app.ico", "--version-file", version_file(work),
             "--paths", ROOT / "app",
-            "--workpath", work / "work", "--specpath", work, "--distpath", work / "dist",
+            "--workpath", work / "work", "--specpath", work, "--distpath", output,
             "--exclude-module", "cefpython3", "--exclude-module", "PySide2",
-            "--exclude-module", "PyQt5", "--exclude-module", "PyQt6",
+            "--exclude-module", "PyQt5", "--exclude-module", "PyQt6", "--exclude-module", "ui.view.EdgeView",
             "--hidden-import", "PySide6.QtWebChannel", "--hidden-import", "PySide6.QtWebEngineWidgets",
             ROOT / "app/windows_webengine.py",
         )
-        staged = work / "dist" / NAME
         for name in (NAME + ".exe", "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe"):
-            files = list(staged.rglob(name))
-            if len(files) != 1 or pe_machine(files[0]) != 0x8664:
-                raise RuntimeError(f"Expected one x64 binary for {name}.")
+            files = list(app.rglob(name))
+            if len(files) != 1 or pe_machine(files[0]) != expected:
+                raise RuntimeError(f"Expected one {arch} binary for {name}.")
         for name in ("qwindows.dll", "qtwebengine_resources.pak", "icudtl.dat"):
-            if not any(staged.rglob(name)):
+            if not any(app.rglob(name)):
                 raise RuntimeError(f"Missing browser runtime file: {name}.")
-        add_notices(staged / "licenses")
-        staged.rename(app)
+        add_notices(app / "licenses")
     return app / (NAME + ".exe")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--arch", choices=("x64","arm64"), default="x64")
     args = parser.parse_args()
-    print(build(args.out.resolve()))
+    print(build(args.out.resolve(), args.arch))
