@@ -1,2 +1,7 @@
+# Reproducible binary inputs, including the matching x86 WebView2 SDK, are in scripts/package/win32-inputs.json.
 PySide2==5.15.2.1
-cefpython3==66.0
+shiboken2==5.15.2.1
+pythonnet==3.0.5
+clr-loader==0.2.9
+cffi==1.17.1
+pycparser==2.22

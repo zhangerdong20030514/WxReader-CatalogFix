@@ -57,7 +57,11 @@ def check():
             plist.write_bytes(raw)
             subprocess.run(["/usr/bin/plutil","-lint",str(plist)],check=True)
             data=plistlib.loads(raw)
-            assert data["ProgramArguments"]==command
+            argv=data["ProgramArguments"]
+            if argv[0]=="/usr/bin/open":
+                assert argv[1:3]==["-g","-n"] and Path(argv[3]).is_dir() and argv[-2:]==["--args","--scheduled"]
+            else:
+                assert argv==command
             assert [item["Weekday"] for item in data["StartCalendarInterval"]]==[1,3,0]
             output["format"]="launchd / plutil -lint"
         elif sys.platform.startswith("linux"):

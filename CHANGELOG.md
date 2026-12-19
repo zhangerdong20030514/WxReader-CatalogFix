@@ -1,5 +1,12 @@
 # 更新说明
 
+## WxReader CatalogFix 2.0.3（2026-12-20）
+
+- 新增定时阅读、按星期自定义、补读、本地记录和计划结束自动退出。系统定时启动默认关闭。
+- 同步修复「下一页」「下一章」和缩放后页底停滞，支持到达书末时提醒或重新定位开篇。
+- Windows x86改用WebView2，新增原生Windows ARM64版。Windows x64、macOS和Linux原生包继续使用Qt WebEngine 6.140.0。
+- 同时提供Windows安装EXE和便携ZIP、macOS安装PKG及DMG和应用ZIP、Linux安装DEB和tar.gz。
+
 ## WxReader CatalogFix 2.0.2.5（2026-12-17）
 
 - 修复长章节读到「下一页」时停止滚动的问题。翻页后即使网址不变，阅读器也会继续滚动，到章末再进入下一章。

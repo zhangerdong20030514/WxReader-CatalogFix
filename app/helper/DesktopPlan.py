@@ -1,6 +1,6 @@
 """Opt-in current-user startup, separate from the in-process reading clock."""
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import subprocess
 import sys
@@ -30,7 +30,8 @@ def launch_command():
         return [str(Config.PortableLauncher), "--scheduled"]
     if getattr(sys, "frozen", False):
         return [str(Path(sys.executable).absolute()), "--scheduled"]
-    script = Path(__file__).resolve().parents[1] / "Application.py"
+    entry = "windows_webengine.py" if sys.platform == "win32" and Config.AppName == "WxReader-CatalogFix" else "Application.py"
+    script = Path(__file__).resolve().parents[1] / entry
     exe = Path(sys.executable).absolute()
     if sys.platform == "win32" and (exe.parent / "pythonw.exe").exists():
         exe = exe.parent / "pythonw.exe"
@@ -47,6 +48,11 @@ def slots(plan):
 
 def mac_definition(command, plan):
     calendar = [dict(Weekday=(day+1) % 7, Hour=hh, Minute=mm) for day, hh, mm in slots(plan)]
+    exe = PurePosixPath(command[0])
+    if exe.parent.name == "MacOS" and exe.parent.parent.name == "Contents" and exe.parents[2].suffix == ".app":
+        # Let LaunchServices own the app lifetime. Replacing the agent while
+        # reading then stops only the short-lived launcher, never the reader.
+        command = ["/usr/bin/open","-g","-n",str(exe.parents[2]),"--args",*command[1:]]
     return plistlib.dumps(dict(Label=LABEL, ProgramArguments=command, StartCalendarInterval=calendar,
                                LimitLoadToSessionType="Aqua", RunAtLoad=bool(plan.catch_up),
                                KeepAlive=False, ProcessType="Interactive"), sort_keys=False)
@@ -71,8 +77,18 @@ def linux_definitions(command, plan):
 
 
 def _run(*args, required=True):
+    env = os.environ.copy()
+    # systemctl and launchctl must resolve their system libraries, even when
+    # the calling program was bundled with its own Qt and C++ runtime.
+    if getattr(sys, "frozen", False):
+        for key in ("LD_LIBRARY_PATH","DYLD_LIBRARY_PATH"):
+            old = env.pop(key+"_ORIG",None)
+            if old:
+                env[key] = old
+            else:
+                env.pop(key,None)
     try:
-        p = subprocess.run(args, capture_output=True, timeout=15)
+        p = subprocess.run(args, capture_output=True, timeout=15, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise OSError("无法连接当前用户的系统调度服务，请确认已登录图形桌面。") from exc
     if required and p.returncode:

@@ -40,9 +40,6 @@ def run(check=False, test_background=False):
     Config.Schedules = not USE_CEF and not check
     if not USE_CEF and not USE_WEBVIEW2:
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
-    if USE_WEBVIEW2 and QT5:
-        QApplication.setAttribute(Qt.ApplicationAttribute.AA_EnableHighDpiScaling)
-        QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseHighDpiPixmaps)
     QLocale.setDefault(QLocale(QLocale.Language.Chinese, QLocale.Country.China))
     gPreferences.init()
     if Config.Schedules:
@@ -100,6 +97,10 @@ def run(check=False, test_background=False):
 
 
 def main(test_background=True):
+    if USE_WEBVIEW2 and QT5:
+        QApplication.setAttribute(Qt.ApplicationAttribute.AA_EnableHighDpiScaling)
+        QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseHighDpiPixmaps)
+        QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     if "--plan-check" in sys.argv and not USE_CEF:
         from plan_smoke import check
         return check()

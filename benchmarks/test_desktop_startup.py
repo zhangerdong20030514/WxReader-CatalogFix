@@ -25,7 +25,8 @@ class StartupTest(unittest.TestCase):
 
     def test_weekday_conversion_and_escaping(self):
         mac = plistlib.loads(desktop.mac_definition(self.cmd,self.plan))
-        self.assertEqual(mac['ProgramArguments'],self.cmd)
+        self.assertEqual(mac["ProgramArguments"],["/usr/bin/open","-g","-n",
+                         "/Applications/WxReader Test.app","--args","--scheduled"])
         self.assertEqual([x["Weekday"] for x in mac["StartCalendarInterval"]],[1,4,0])
         self.assertFalse(mac["KeepAlive"])
         args = ['/home/user/带空 格/"name"/%test/$app', "--scheduled"]

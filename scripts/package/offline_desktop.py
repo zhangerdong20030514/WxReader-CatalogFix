@@ -236,7 +236,7 @@ def build(cache, manifest, app_wheel, outdir, target, repo):
             out.data(archive_root+"/Contents/Info.plist",plistlib.dumps({
                 "CFBundleExecutable":"WxReader","CFBundleName":"WxReader","CFBundleDisplayName":"WxReader CatalogFix",
                 "CFBundleIdentifier":"io.github.zhangerdong20030514.wxreader-catalogfix","CFBundleVersion":"2.0.3",
-                "CFBundleShortVersionString":"2.0.2","CFBundlePackageType":"APPL",
+                "CFBundleShortVersionString":"2.0.3","CFBundlePackageType":"APPL",
                 "CFBundleIconFile":"WxReader.icns","LSMinimumSystemVersion":"14.0","NSHighResolutionCapable":True}))
             out.data(resources+"/WxReader.icns",mac_icon(repo))
             launcher = '#!/bin/sh\nset -eu\nbase=$(CDPATH= cd -P "$(dirname "$0")/../Resources" && pwd)\ncase "$(uname -m)" in\n  arm64) cpu=arm64;;\n  x86_64) cpu=x86_64;;\n  *) echo "Unsupported macOS architecture" >&2; exit 2;;\nesac\nexec "$base/python-$cpu/bin/python3.12" -I -B "$base/launch.py" "$@"\n'

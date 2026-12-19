@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-from qt_compat import Qt, QWidget, QVBoxLayout, QUrl, QTimer, Signal, QMessageBox, ARM_EDGE
+from qt_compat import Qt, QWidget, QVBoxLayout, QUrl, QTimer, Signal, QMessageBox, ARM_EDGE, QCoreApplication
 from conf.Config import Config
 from conf.ResMap import ResMap
 from helper.Cmm import Cmm
@@ -95,7 +95,7 @@ class EdgeWidget(QWidget):
         self._events.start(32)
 
     def _sync_bounds(self):
-        if self._host is not None and not self._closed:
+        if self._host is not None and not self._closed and not QCoreApplication.closingDown():
             scale = self.devicePixelRatioF()
             self._host.SetBounds(round(self.width()*scale), round(self.height()*scale),
                                  self.isVisible() and not self.window().isMinimized())
@@ -110,7 +110,7 @@ class EdgeWidget(QWidget):
 
     def hideEvent(self, event):
         super().hideEvent(event)
-        if self._host is not None and not self._closed:
+        if self._host is not None and not self._closed and not QCoreApplication.closingDown():
             self._host.SetBounds(0, 0, False)
 
     def _poll(self):

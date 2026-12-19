@@ -1,3 +1,2 @@
-PySide6~=6.4.0
-cefpython3==66.0
-pyinstaller~=5.5
+# Native Qt desktop client. See scripts/package/CatalogFix.md for Windows x86/ARM64.
+-r requirements/desktop-build.txt
