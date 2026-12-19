@@ -129,7 +129,7 @@ jobs:
               sleep 1
               WXREADER_SMOKE_REPORT=/evidence/gui.json wxreader-catalogfix-system --smoke-test
               WXREADER_SMOKE_REPORT=/evidence/plan.json wxreader-catalogfix-system --plan-check
-              WXREADER_SMOKE_REPORT=/evidence/timer.json wxreader-catalogfix-system --timer-smoke-test
+              WXREADER_SMOKE_REPORT=/evidence/timer.json wxreader-catalogfix-system --timer-smoke-test || { cat /evidence/timer.json; exit 1; }
             "
             python3 -c "import json; report=json.load(open(\"/evidence/gui.json\")); assert report[\"ok\"] and report[\"rows\"] == 3338 and report[\"reverse\"] and report[\"clean\"]"
             sha256sum /pkg/*.deb > /evidence/package.sha256
@@ -143,6 +143,7 @@ jobs:
             cp "${files[0]}" "$RUNNER_TEMP/wx-deb-report/"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
         with:
           name: compatibility-debian-${{ matrix.arch }}
           path: ${{ runner.temp }}/wx-deb-report/
