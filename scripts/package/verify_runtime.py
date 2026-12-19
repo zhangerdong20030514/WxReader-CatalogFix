@@ -53,7 +53,7 @@ def suite(command, folder, expected_bits=64, expected_backend="QtWebEngine", pin
     timer = probe(command, "--timer-smoke-test", folder/"timer.json")
     if not (all(timer[k] for k in ("hidden","login_held","loading_held","pause_held","next_page",
                                    "next_chapter","reopened"))
-            and timer["final"] == "done" and timer["seconds"] >= 59.999
+            and timer["final"] == "done" and timer["seconds"] == 60
             and timer["turns"]["keys"] == 2 and timer["turns"]["clicks"] == 0):
         raise RuntimeError(f"Timer verification failed: {timer}")
     # The full local report contains time samples only needed when a test fails.

@@ -127,6 +127,15 @@ class TimerPlanTest(unittest.TestCase):
         self.assertEqual(measure(3, 0), 0)
         self.assertEqual(measure(4, 12), 1)
 
+    def test_submillisecond_shortfall_stays_due_until_exact_goal(self):
+        self.p.mode, self.p.minutes = 1, 1
+        self.j.data["days"][self.today.isoformat()] = {"seconds":59.9994}
+        self.assertTrue(self.p.due(self.at, self.j))
+        self.j.add(self.today, 60 - self.j.seconds(self.today))
+        self.assertEqual(self.j.seconds(self.today),60)
+        self.assertEqual(self.j.weekly(self.today) // 60,1)
+        self.assertFalse(self.p.due(self.at, self.j))
+
     def test_bad_times_and_limits(self):
         for bad in (dict(at="25:00"),dict(minutes=-1),dict(days=[]),dict(mode=4),dict(enabled=True),
                     dict(startup=True),dict(step=11),dict(speed=0),dict(at="13:70")):

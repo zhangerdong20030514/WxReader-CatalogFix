@@ -143,7 +143,7 @@ def smoke():
         history = Journal(j.path)
         rec = history.data["days"][now.date().isoformat()]
         result.update(seconds=rec["seconds"], final=rec.get("state"), events=history.data["events"])
-        result["ok"] = (rc == 0 and result.get("final") == "done" and result.get("seconds") >= 59.999
+        result["ok"] = (rc == 0 and result.get("final") == "done" and result.get("seconds") == 60
                         and all(result.get(a) for a in ("login_held","loading_held","pause_held",
                                                          "hidden","next_page","next_chapter","reopened")))
         report = json.dumps(result, ensure_ascii=False, indent=2)

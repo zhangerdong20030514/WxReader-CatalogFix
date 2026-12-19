@@ -390,7 +390,9 @@ class TimerController(QObject):
                 self.journal.add(now.date(), min(delta, self.goal - self.journal.seconds(now.date())))
         self.transition("reading" if mono - self.last_motion < 12 else "stalled")
         elapsed = self.trial_seconds if self.trial else self.journal.seconds(self.session_day)
-        if elapsed + .001 >= self.goal:
+        # Completion and the minute counter must use the same boundary. In
+        # particular, 59.999 seconds is still the first unfinished minute.
+        if elapsed >= self.goal:
             self.finish("试读完成" if self.trial else "今天的阅读目标已完成")
         self.refresh()
 
