@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import sys
 
-from qt_compat import QApplication, QMessageBox, QtCore, USE_WEBVIEW2
+from qt_compat import QApplication, QMessageBox, QtCore, USE_WEBVIEW2, ARM_EDGE
 
 from Application import main as run_desktop
 from conf.Config import Config
@@ -75,7 +75,8 @@ def main():
         raise SystemExit("Use the Windows runtime.")
     legacy_config = Path(Cmm.appConfigAt())
     Config.AppName = "WxReader-CatalogFix"
-    Config.AppTitleSuffix = " · WebView2 (x86)" if USE_WEBVIEW2 else " · WebEngine"
+    Config.AppTitleSuffix = (" · WebView2 (ARM64)" if ARM_EDGE else
+                             " · WebView2 (x86)" if USE_WEBVIEW2 else " · WebEngine")
     executable = Path(sys.executable).resolve()
     if getattr(sys, "frozen", False):
         Config.PortableLauncher = executable

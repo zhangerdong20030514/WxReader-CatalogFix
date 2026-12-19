@@ -19,7 +19,7 @@ def sha256(path):
         return hashlib.file_digest(src, "sha256").hexdigest()
 
 
-def inputs(cache):
+def inputs(cache, only=None):
     lock = json.loads(Path(__file__).with_name("win32-inputs.json").read_text(encoding="utf8"))
     cache.mkdir(parents=True, exist_ok=True)
 
@@ -41,7 +41,7 @@ def inputs(cache):
                 time.sleep(attempt + 1)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-        return dict(pool.map(download, lock))
+        return dict(pool.map(download, only or lock))
 
 
 def keep(name, path):

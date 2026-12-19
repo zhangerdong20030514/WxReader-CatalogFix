@@ -23,6 +23,11 @@ def verify_app(app, arch, work):
                 "runtime/pythonw.exe", "runtime/WxReader.EdgeHost.dll", "runtime/WebView2Loader.dll")):
             raise RuntimeError("The Win32 WebView2 adapter must be x86.")
         return suite([app/"WxReader.exe"], work, 32, "WebView2")
+    if arch == "arm64":
+        for module in ("WebView2Loader.dll","dotnet/dotnet.exe"):
+            if pe_machine(app/"_internal"/"WxEdge"/module)!=0xaa64:
+                raise RuntimeError("Unexpected ARM runtime")
+        return suite([app/"WxReader.exe"], work, 64, "WebView2")
     for name in ("Qt6WebEngineCore.dll","QtWebEngineProcess.exe"):
         binary, = app.rglob(name)
         if pe_machine(binary) != MACHINES[arch]:
@@ -51,6 +56,8 @@ def package(arch, output, cache, existing=None):
         engine = ("32位版使用系统的Microsoft Edge WebView2运行时和.NET Framework 4.6.2或以上版本。\n"
                   "如缺少运行时，请从 https://developer.microsoft.com/microsoft-edge/webview2/ 安装。\n"
                   if arch=="x86" else "内置Qt WebEngine 6.140.0，基于Chromium 140。\n")
+        if arch=="arm64":
+            engine="原生Windows ARM64版使用Microsoft Edge WebView2运行时，内置.NET Desktop运行库。\n"
         guide = (f"WxReader CatalogFix {VERSION} · Windows {arch}\n\n"+engine+
                  "便携版请完整解压到新的可写文件夹再运行 WxReader.exe。首次使用请扫码登录。\n"
                  "便携版的资料位于程序旁的 profile 目录，安装版位于 %LOCALAPPDATA%\\WxReader-CatalogFix\\Profiles。\n"

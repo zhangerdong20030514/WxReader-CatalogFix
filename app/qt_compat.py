@@ -1,11 +1,15 @@
 """Qt bindings used by the desktop builds."""
 import struct
 import sys
+from pathlib import Path
 
 # The upstream Windows wheel contains CEF Python bindings through CPython 3.7.
 USE_CEF = sys.platform == "win32" and sys.version_info[:2] == (3, 7)
-USE_WEBVIEW2 = sys.platform == "win32" and struct.calcsize("P") == 4 and not USE_CEF
 QT5 = sys.platform == "win32" and struct.calcsize("P") == 4
+# Use the packaged runtime, not the host CPU reported by Windows under emulation.
+ARM_EDGE = (sys.platform == "win32" and getattr(sys, "frozen", False) and
+            (Path(sys._MEIPASS)/"WxEdge"/"WxReader.EdgeHost.dll").is_file())
+USE_WEBVIEW2 = (QT5 or ARM_EDGE) and not USE_CEF
 
 if QT5:
     from PySide2 import QtCore, QtGui, QtWidgets, QtNetwork

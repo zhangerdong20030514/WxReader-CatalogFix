@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 from os.path import join
 
-from qt_compat import QApplication, QLocale, Qt, QtCore, USE_CEF, USE_WEBVIEW2, exec_qt
+from qt_compat import QApplication, QLocale, Qt, QtCore, QT5, USE_CEF, USE_WEBVIEW2, exec_qt
 from conf.Config import Config
 from conf.Lang import LanguageKeys
 from conf.ResMap import ResMap
@@ -40,7 +40,7 @@ def run(check=False, test_background=False):
     Config.Schedules = not USE_CEF and not check
     if not USE_CEF and not USE_WEBVIEW2:
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
-    if USE_WEBVIEW2:
+    if USE_WEBVIEW2 and QT5:
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_EnableHighDpiScaling)
         QApplication.setAttribute(Qt.ApplicationAttribute.AA_UseHighDpiPixmaps)
     QLocale.setDefault(QLocale(QLocale.Language.Chinese, QLocale.Country.China))

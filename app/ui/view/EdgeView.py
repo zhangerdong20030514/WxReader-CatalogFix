@@ -1,11 +1,11 @@
-"""Win32 Microsoft Edge WebView2 adapter, hosted by a native child of the Qt window."""
+"""Windows x86/ARM64 WebView2 adapter, hosted by a native child of the Qt window."""
 import ctypes
 import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
 
-from qt_compat import Qt, QWidget, QVBoxLayout, QUrl, QTimer, Signal, QMessageBox
+from qt_compat import Qt, QWidget, QVBoxLayout, QUrl, QTimer, Signal, QMessageBox, ARM_EDGE
 from conf.Config import Config
 from conf.ResMap import ResMap
 from helper.Cmm import Cmm
@@ -22,8 +22,14 @@ def host_type():
         # The Qt GUI thread runs the Windows message loop used by WebView2.
         if ctypes.windll.ole32.OleInitialize(None) not in (0, 1):
             raise RuntimeError("无法初始化浏览器界面线程")
+        if ARM_EDGE:
+            from pythonnet import load
+            directory = Path(sys._MEIPASS)/"WxEdge"
+            load("coreclr", runtime_config=str(directory/"WxReader.runtimeconfig.json"),
+                 dotnet_root=str(directory/"dotnet"))
+        else:
+            directory = Path(sys.executable).resolve().parent
         import clr
-        directory = Path(sys.executable).resolve().parent
         clr.AddReference(str(directory/"Microsoft.Web.WebView2.Core.dll"))
         clr.AddReference(str(directory/"WxReader.EdgeHost.dll"))
         from WxReader import EdgeHost
@@ -34,7 +40,9 @@ def host_type():
 def versions():
     try:
         return {"webview2": str(host_type().Version())}
-    except Exception:
+    except Exception as exc:
+        if sys.stderr:
+            print("WebView2 runtime:", str(exc)[:420], file=sys.stderr)
         return {"webview2": "不可用"}
 
 

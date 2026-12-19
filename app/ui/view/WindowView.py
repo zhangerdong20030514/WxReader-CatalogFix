@@ -8,7 +8,7 @@
 """
 from typing import Optional
 
-from qt_compat import Qt, QTimer, USE_CEF, USE_WEBVIEW2, exec_qt
+from qt_compat import Qt, QTimer, USE_CEF, USE_WEBVIEW2, ARM_EDGE, exec_qt
 from qt_compat import (
     QLabel,
     QMainWindow,
@@ -368,7 +368,8 @@ class WindowView(QMainWindow):
             from ui.view.WebReader import engine_versions
             versions = engine_versions()
             if USE_WEBVIEW2:
-                detail = "<p>Microsoft Edge WebView2 · x86<br>运行时 " + versions["webview2"] + "</p>"
+                arch = "ARM64" if ARM_EDGE else "x86"
+                detail = f"<p>Microsoft Edge WebView2 · {arch}<br>运行时 " + versions["webview2"] + "</p>"
             else:
                 detail = ("<p>Qt WebEngine {webengine}<br>Chromium {chromium}"
                           "<br>Chromium安全补丁版本 {chromium_security}</p>").format(**versions)

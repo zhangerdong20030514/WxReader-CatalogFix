@@ -30,11 +30,15 @@ jobs:
           python-version: '3.12.10'
           architecture: ${{ inputs.arch == 'arm64' && 'arm64' || 'x64' }}
       - name: Install the Qt toolchain
-        if: inputs.arch != 'x86'
+        if: inputs.arch == 'x64'
         run: |
           python -m pip install --only-binary=:all: --disable-pip-version-check -r requirements/windows-webengine.txt
+      - name: Install native Windows ARM64 build dependencies
+        if: inputs.arch == 'arm64'
+        run: |
+          python -m pip install --only-binary=:all: --disable-pip-version-check -r requirements/windows-arm64.txt
       - name: Check WebView2 on the test runner
-        if: inputs.arch == 'x86'
+        if: inputs.arch != 'x64'
         run: .\scripts\package\ci_webview2.ps1
       - name: Build portable and test extracted ZIP
         env:
@@ -90,7 +94,7 @@ jobs:
           python-version: '3.12.10'
           architecture: ${{ inputs.arch == 'arm64' && 'arm64' || 'x64' }}
       - name: Check WebView2 on the test runner
-        if: inputs.arch == 'x86'
+        if: inputs.arch != 'x64'
         run: .\scripts\package\ci_webview2.ps1
       - name: Download the portable and setup candidates
         env:

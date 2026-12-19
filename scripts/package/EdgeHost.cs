@@ -25,6 +25,9 @@ namespace WxReader {
         public string NextEvent() {
             return events.Count == 0 ? null : events.Dequeue();
         }
+        static EdgeHost() {
+            CoreWebView2Environment.SetLoaderDllFolderPath(Path.GetDirectoryName(typeof(EdgeHost).Assembly.Location));
+        }
         public static string Version() {
             return CoreWebView2Environment.GetAvailableBrowserVersionString(null);
         }

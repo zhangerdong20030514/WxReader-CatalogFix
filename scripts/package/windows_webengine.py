@@ -13,12 +13,16 @@ from native_desktop import ROOT, VERSION, command
 NAME = "WxReader"
 
 
-def add_notices(target):
-    shutil.copytree(ROOT / "licenses", target)
+def add_notices(target,arch):
+    shutil.copytree(ROOT / "licenses", target, dirs_exist_ok=True)
     shutil.copy2(ROOT / "LICENSE.md", target / "PROJECT-LICENSE.md")
     shutil.copy2(Path(sys.base_prefix) / "LICENSE.txt", target / "PYTHON-LICENSE.txt")
-    for package in ("PySide6", "PySide6-Essentials", "PySide6-Addons", "PySide6-WebEngine",
-                    "PySide6-Pdf", "shiboken6", "PyInstaller"):
+    packages=["PySide6-Essentials","shiboken6","PyInstaller"]
+    if arch=="arm64":
+        packages.extend(("pythonnet","clr-loader","cffi","pycparser"))
+    else:
+        packages.extend(("PySide6", "PySide6-Addons", "PySide6-WebEngine", "PySide6-Pdf"))
+    for package in packages:
         dist = metadata.distribution(package)
         for item in dist.files or ():
             if not item.parts[0].endswith(".dist-info"):
@@ -70,6 +74,11 @@ def build(output, arch="x64"):
 
     with tempfile.TemporaryDirectory(prefix="wxr-pyi-", dir=output) as tmp:
         work = Path(tmp)
+        modules = (["--exclude-module","ui.view.WebEngineView","--hidden-import","clr",
+                    "--hidden-import","_cffi_backend","--collect-all","pythonnet","--collect-all","clr_loader"]
+                   if arch=="arm64" else
+                   ["--exclude-module","ui.view.EdgeView","--hidden-import","PySide6.QtWebChannel",
+                    "--hidden-import","PySide6.QtWebEngineWidgets"])
         command(
             sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir",
             "--windowed", "--name", NAME, "--log-level", "WARN",
@@ -77,18 +86,23 @@ def build(output, arch="x64"):
             "--paths", ROOT / "app",
             "--workpath", work / "work", "--specpath", work, "--distpath", output,
             "--exclude-module", "cefpython3", "--exclude-module", "PySide2",
-            "--exclude-module", "PyQt5", "--exclude-module", "PyQt6", "--exclude-module", "ui.view.EdgeView",
-            "--hidden-import", "PySide6.QtWebChannel", "--hidden-import", "PySide6.QtWebEngineWidgets",
+            "--exclude-module", "PyQt5", "--exclude-module", "PyQt6", *modules,
             ROOT / "app/windows_webengine.py",
         )
-        for name in (NAME + ".exe", "Qt6WebEngineCore.dll", "QtWebEngineProcess.exe"):
+        if arch == "arm64":
+            from arm_webview import add_runtime
+            add_runtime(app, work)
+        binaries = [NAME+".exe","Qt6Core.dll"]
+        if arch=="x64":
+            binaries.extend(["Qt6WebEngineCore.dll","QtWebEngineProcess.exe"])
+        for name in binaries:
             files = list(app.rglob(name))
             if len(files) != 1 or pe_machine(files[0]) != expected:
                 raise RuntimeError(f"Expected one {arch} binary for {name}.")
-        for name in ("qwindows.dll", "qtwebengine_resources.pak", "icudtl.dat"):
+        for name in (["qwindows.dll","qtwebengine_resources.pak","icudtl.dat"] if arch=="x64" else ["qwindows.dll"]):
             if not any(app.rglob(name)):
                 raise RuntimeError(f"Missing browser runtime file: {name}.")
-        add_notices(app / "licenses")
+        add_notices(app / "licenses",arch)
     return app / (NAME + ".exe")
 
 
